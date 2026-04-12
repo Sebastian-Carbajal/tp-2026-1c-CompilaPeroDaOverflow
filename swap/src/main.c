@@ -1,6 +1,83 @@
-#include <utils/hello.h>
+#include <utils/utils.h>
+#include "main.h"
+
+t_log* swap_logger;
+t_config* swap_config;
 
 int main(int argc, char* argv[]) {
-    saludar("swap");
+//    saludar("swap");
+    if(argc < 2) {
+        fprintf(stderr, "Error: Uso correcto: %s [config] [tipo]\n", argv[0]); // Validar argumentos ingresados en terminal
+        return EXIT_FAILURE;
+    }
+
+    swap_config = crear_config(argv[1]);
+
+    char* nivel_log = config_get_string_value(swap_config, "LOG_LEVEL");
+    char* path_archivo = config_get_string_value(swap_config, "SWAP_FILE_PATH");
+    uint32_t tamanio_total = config_get_int_value(swap_config, "SWAP_FILE_SIZE");
+    uint32_t tamanio_bloque = config_get_int_value(swap_config, "BLOCK_SIZE");
+
+    swap_logger = iniciar_logger("swap.log", "SWAP", nivel_log);
+
+    log_info(swap_logger, "LOG_LEVEL=%s", nivel_log);
+    log_info(swap_logger, "SWAP_FILE_PATH=%s", path_archivo);
+    log_info(swap_logger, "SWAP_FILE_SIZE=%u", tamanio_total);
+    log_info(swap_logger, "BLOCK_SIZE=%u", tamanio_bloque);
+
+    preparar_espacio_swap(path_archivo, tamanio_total, swap_logger);
+
+    t_handshake_swap handshake_data;
+
+    // Funcion crear_conexion con Kernel Memory
+    char* ip_memoria = config_get_string_value(swap_config, "IP_KERNEL_MEMORIA");
+    char* puerto_memoria = config_get_string_value(swap_config, "PUERTO_KERNEL_MEMORIA");
+
+    int marca_conexion = crear_conexion(ip_memoria, puerto_memoria);
+
+    if(marca_conexion == -1){
+        log_info(swap_logger, "Fallo de conexion con el Kernel Memory"); 
+    } else{
+        log_info(swap_logger, "## Conectado a Kernel Memory");
+        // Enviamos el handshake usando el struct que preparamos
+        enviar_handshake_swap(marca_conexion, handshake_data);
+    }
+
+    config_destroy(swap_config);
+    log_destroy(swap_logger);
+
     return 0;
 }
+
+void enviar_handshake_swap(int punto_conexion, t_handshake_swap datos){
+    uint32_t tamanio_total = datos.tamanio_total;
+    uint32_t tamanio_bloque = datos.tamanio_bloque;
+    uint32_t codigo_operacion = 11; // Momentáneamente SWAP_HANDSHAKE = 11   
+
+    send(punto_conexion, &codigo_operacion, sizeof(uint32_t), 0);
+    send(punto_conexion, &tamanio_total, sizeof(uint32_t), 0);
+    send(punto_conexion, &tamanio_bloque, sizeof(uint32_t), 0);
+
+}
+
+void preparar_espacio_swap(char* path, uint32_t tamanio, t_log* logger) {
+    // Creación de archivo binario de escritura y lectura
+    FILE* file = fopen(path, "wb+");
+    if (file == NULL) {
+        log_error(logger, "Error al crear el archivo de swap en %s", path);
+        exit(EXIT_FAILURE);
+    }
+
+    // Usamos ftruncate para establecer el tamaño exacto sin tener que escribir ceros uno por uno.
+    int fd = fileno(file); // Se obtiene el fd (int) de file
+    if (ftruncate(fd, tamanio) == -1) {
+        log_error(logger, "Error al redimensionar el archivo de swap");
+        fclose(file);
+        exit(EXIT_FAILURE);
+    }
+
+//    log_info(logger, "Espacio de Swap creado exitosamente en %s (Tamaño: %u bytes)", path, tamanio);
+    fclose(file);
+}
+
+
