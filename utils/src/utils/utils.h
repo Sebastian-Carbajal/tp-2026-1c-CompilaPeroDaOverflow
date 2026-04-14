@@ -23,5 +23,7 @@ t_log* iniciar_logger(char* archivo_log, char* nombre_modulo, char* nivel_str);
 t_config* crear_config(char* path);
 
 int crear_conexion(char *ip, char* puerto);
+int iniciar_servidor(char* puerto, t_log* logger);
+int esperar_cliente(int socket_servidor, t_log* logger);
 
 #endif

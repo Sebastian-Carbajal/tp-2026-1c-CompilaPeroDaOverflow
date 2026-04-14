@@ -2,8 +2,8 @@
 #include "memory_stick_main.h"
 
 
-char* ip_kernel_memory = config_get_string_value(config_memory_stick, "KERNEL_MEMORY_IP");
-char* puerto_kernel_memory = config_get_string_value(config_memory_stick, "KERNEL_MEMORY_IP");
+char* ip_kernel_memory = config_get_string_value(config_memory_stick, "IP_KERNEL_MEMORY");
+char* puerto_kernel_memory = config_get_string_value(config_memory_stick, "PUERTO_KERNEL_MEMORY");
 
 
 int main(int argc, char* argv[]) {
