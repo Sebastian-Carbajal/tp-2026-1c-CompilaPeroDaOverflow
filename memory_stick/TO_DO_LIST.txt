@@ -1,0 +1,10 @@
+Arreglar la conexion con CPUs
+Chequear lo de IPs
+Completar el main.h
+Chequear bien y completar los Utils
+Hacer lo del tamanio de la Memory Stick
+
+
+Dividir mas por partes TODO el tp
+
+TESTEAR INICIALIZACION

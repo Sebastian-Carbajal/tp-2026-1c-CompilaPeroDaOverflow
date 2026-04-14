@@ -52,3 +52,44 @@ int crear_conexion(char *ip, char* puerto){
 
 	return socket_cliente;
 }
+
+
+//Cuidado con los parametros
+int iniciar_servidor(char* puerto, t_log* logger){
+    struct addrinfo hints;
+    struct addrinfo* servinfo;
+
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_flags = AI_PASSIVE;
+
+    gettaddrinfo(NULL, puerto, &hints, &servinfo);
+    int socket_servidor = socket((servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol));
+        if (socket_servidor < 0) {
+        log_error(logger, "Error: no se pudo crear el socket correctamente");
+        freeaddrinfo(servinfo);
+        return -1;
+    }
+    int opt = 1;
+    setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEPORT, &opt, sizeof(int));
+    bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen);
+	listen(socket_servidor, SOMAXCONN);
+
+    freeaddrinfo(servinfo);
+    	return socket_servidor;
+
+}
+
+int esperar_cliente(int socket_servidor, t_log* logger)
+{
+
+	int socket_cliente = accept(socket_servidor, NULL, NULL);
+  	if (socket_cliente == -1) {
+        log_error(logger, "Error al aceptar cliente");
+        return -1;
+    }
+
+
+	return socket_cliente;
+}
