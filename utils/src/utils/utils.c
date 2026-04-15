@@ -64,15 +64,15 @@ int iniciar_servidor(char* puerto, t_log* logger){
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_flags = AI_PASSIVE;
 
-    gettaddrinfo(NULL, puerto, &hints, &servinfo);
-    int socket_servidor = socket((servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol));
+    getaddrinfo(NULL, puerto, &hints, &servinfo);
+    int socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
         if (socket_servidor < 0) {
         log_error(logger, "Error: no se pudo crear el socket correctamente");
         freeaddrinfo(servinfo);
         return -1;
     }
     int opt = 1;
-    setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEPORT, &opt, sizeof(int));
+    setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(int));
     bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen);
 	listen(socket_servidor, SOMAXCONN);
 
