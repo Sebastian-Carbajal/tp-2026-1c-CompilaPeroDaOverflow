@@ -9,6 +9,7 @@
 #define cant_minima_de_parametros_CPU 3
 #define error_de_conexion "Error al conectar la CPU"
 
-
+extern t_log* logger;
+extern t_config* config;
 
 #endif

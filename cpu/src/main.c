@@ -1,6 +1,10 @@
 #include <utils/utils.h>
 #include "main.h"
 
+t_log* logger;
+t_config* config;
+
+
 int main(int argc, char* argv[]) {
     
     if(argc < cant_minima_de_parametros_CPU){
@@ -13,9 +17,9 @@ int main(int argc, char* argv[]) {
     char* path_config = argv[1];
     char* id_cpu  = argv[2];
 
-    t_config* config = crear_config(path_config);
+    config = crear_config(path_config);
     char* log_level = config_get_string_value(config, "LOG_LEVEL");
-    t_log* logger = iniciar_logger("cpu.log", id_cpu, log_level);
+    logger = iniciar_logger("cpu.log", id_cpu, log_level);
 
     char* ip_kernel = config_get_string_value(config, "IP_KERNEL");
     char* puerto_kernel = config_get_string_value(config, "PUERTO_KERNEL");
@@ -31,10 +35,18 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
+    enviar_handshake(conexion_kernel, "CPU");
+    enviar_handshake(conexion_kernel_memoria, "CPU");
+
     log_info(logger, "CPU %s conectada correctamente", id_cpu);
 
 
+    config_destroy(config);
 
+	log_destroy(logger);
+
+    close(conexion_kernel);
+    close(conexion_kernel_memoria);
 
 
     return 0;
