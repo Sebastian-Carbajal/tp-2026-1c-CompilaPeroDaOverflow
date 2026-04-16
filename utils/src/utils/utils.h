@@ -26,4 +26,6 @@ int crear_conexion(char *ip, char* puerto);
 int iniciar_servidor(char* puerto, t_log* logger);
 int esperar_cliente(int socket_servidor, t_log* logger);
 
+void enviar_handshake(int socket, char* modulo);
+
 #endif

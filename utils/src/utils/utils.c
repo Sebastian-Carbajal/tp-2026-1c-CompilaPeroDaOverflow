@@ -93,3 +93,8 @@ int esperar_cliente(int socket_servidor, t_log* logger)
 
 	return socket_cliente;
 }
+
+void enviar_handshake(int socket, char* modulo) {
+
+    send(socket, modulo, strlen(modulo) + 1, 0);
+}
