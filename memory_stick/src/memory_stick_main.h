@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <commons/log.h>
 #include <commons/config.h>
+#include <utils/utils.h>
 
 #define Cantidad_Minima_Parametros 3
 

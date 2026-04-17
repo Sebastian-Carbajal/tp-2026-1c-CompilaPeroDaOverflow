@@ -6,33 +6,83 @@
 
 int main(int argc, char* argv[]) {
   
-  t_log* logger_memory_stick = log_create("memory_stick.log", "memory_stick", true, LOG_LEVEL_INFO);
-  t_config* config_memory_stick = crear_config(argv[1]);
 
-  char* ip_kernel_memory = config_get_string_value(config_memory_stick, "IP_KERNEL_MEMORY");
-  char* puerto_kernel_memory = config_get_string_value(config_memory_stick, "PUERTO_KERNEL_MEMORY");
 
   if(argc < Cantidad_Minima_Parametros){
     fprintf(stderr, "Error: Uso correcto: %s [Config] [Tamanio]\n", argv[0]);
     return EXIT_FAILURE;
   } // Valido que se ingresen correctamente los parametros
+ 
+  t_config* config_memory_stick = crear_config(argv[1]);
+  char *nivel_log = config_get_string_value(config_memory_stick, "LOG_LEVEL");
+  t_log* logger_memory_stick = iniciar_logger("memory_stick.log", "memory_stick", nivel_log);
+
+  char* ip_kernel_memory = config_get_string_value(config_memory_stick, "IP_KERNEL_MEMORY");
+  char* puerto_kernel_memory = config_get_string_value(config_memory_stick, "PUERTO_KERNEL_MEMORY");
+  int tamanio = atoi(argv[2]);
+  int memory_delay = config_get_int_value(config_memory_stick, "MEMORY_DELAY");
+  void *memoria = malloc(tamanio);
+   if (memoria == NULL) {
+        log_error(logger_memory_stick, "## Error al reservar memoria");
+        log_destroy(logger_memory_stick);
+      config_destroy(config_memory_stick);
+      return EXIT_FAILURE;
+  }
+
+
 
   int conexion_kernel_memory = crear_conexion(ip_kernel_memory, puerto_kernel_memory, logger_memory_stick);
+
+
     if(conexion_kernel_memory == -1){
-      log_info(logger_memory_stick, "Fallo al conectar con el Kernel Memory. Asegúrese de que esté iniciado en %s:%s", ip_kernel_memory, puerto_kernel_memory);
-    }
+      log_error(logger_memory_stick, "Fallo al conectar con el Kernel Memory. Asegúrese de que esté iniciado en %s:%s", ip_kernel_memory, puerto_kernel_memory);
+      log_destroy(logger_memory_stick);
+      config_destroy(config_memory_stick);
+      free(memoria); 
+    return EXIT_FAILURE;
+  }
     else{
       enviar_handshake(conexion_kernel_memory, MODULO_MEMORY_STICK);
       log_info(logger_memory_stick, "## Conectado a Kernel Memory");
     }
 
-  //Por ahora sigue siendo una conexion con UNA SOLA CPU, siendo el stick el servidor
+
   char* puerto = config_get_string_value(config_memory_stick, "PUERTO_MEMORY_STICK");
 
-  //int servidor_CPUs = iniciar_servidor(puerto, logger_memory_stick); ???
+  int servidor_CPUs = iniciar_servidor(puerto, logger_memory_stick);
 
-    
+  while(1){
+    //Espero a que se conecte una CPU
+    int socket_cliente = esperar_cliente(servidor_CPUs, logger_memory_stick);
+
+    //Caso de error al aceptar la conexion de una CPU
+    if(socket_cliente == -1){
+      log_error(logger_memory_stick, "Error al aceptar la conexion de una CPU");
+      continue;
+  }
+
+  //Cuando se conecta una CPU, guardo su fd en malloc, para que no se pisen los fd de las otras CPUs que se puedan conectar
+     int *fd_cliente = malloc(sizeof(int));
+     *fd_cliente = socket_cliente;
+
+  //Creo un hilo para atender a cada CPU que se conecte
+    pthread_t hilo;
+    pthread_create(&hilo, NULL, atender_cliente, fd_cliente);
+    pthread_detach(hilo);
+}
+
+    //Libero todo
+    free(memoria);
+    close(servidor_CPUs);
+    close(conexion_kernel_memory);
     log_destroy(logger_memory_stick);
     config_destroy(config_memory_stick);
     return 0;
 }
+
+
+//VER LOGS MINIMOS
+//CHECKEAR CONFIG
+//DEFINIR ATENDER_CLIENTE
+//LIBERAR TODO BIEN
+//CHECKEAR LIBERACION DE MEMO DEL HILO

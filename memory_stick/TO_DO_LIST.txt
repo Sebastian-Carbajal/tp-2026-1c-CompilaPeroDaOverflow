@@ -1,9 +1,9 @@
-Arreglar la conexion con CPUs
-Chequear lo de IPs
-Completar el main.h
-Chequear bien y completar los Utils
-Hacer lo del tamanio de la Memory Stick
 
+DEFINIR ATENDER_CLIENTE
+VER LOGS MINIMOS
+CHECKEAR CONFIG
+LIBERAR TODO BIEN
+CHECKEAR LIBERACION DE MEMO DEL HILO
 
 Dividir mas por partes TODO el tp
 
