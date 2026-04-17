@@ -1,4 +1,6 @@
 #include <utils/utils.h>
+#include <utils/conexion.h>
+#include <utils/protocolo.h>
 #include "main.h"
 
 t_log* swap_logger;
@@ -28,19 +30,24 @@ int main(int argc, char* argv[]) {
     preparar_espacio_swap(path_archivo, tamanio_total, swap_logger);
 
     t_handshake_swap handshake_data;
+    handshake_data.tamanio_total = tamanio_total;
+    handshake_data.tamanio_bloque = tamanio_bloque;
 
     // Funcion crear_conexion con Kernel Memory
     char* ip_memoria = config_get_string_value(swap_config, "IP_KERNEL_MEMORIA");
     char* puerto_memoria = config_get_string_value(swap_config, "PUERTO_KERNEL_MEMORIA");
 
-    int marca_conexion = crear_conexion(ip_memoria, puerto_memoria);
+    int marca_conexion = crear_conexion(ip_memoria, puerto_memoria, swap_logger);
 
     if(marca_conexion == -1){
         log_info(swap_logger, "Fallo de conexion con el Kernel Memory"); 
     } else{
         log_info(swap_logger, "## Conectado a Kernel Memory");
-        // Enviamos el handshake usando el struct que preparamos
-        enviar_handshake_swap(marca_conexion, handshake_data);
+        // Handshake estandar para que Kernel Memory identifique al modulo
+        enviar_handshake(marca_conexion, MODULO_SWAP);
+        // TODO: despues del handshake, enviar tamanio_total y tamanio_bloque
+        // al Kernel Memory como mensaje separado (para checkpoint 2+)
+        // enviar_handshake_swap(marca_conexion, handshake_data);
     }
 
     config_destroy(swap_config);
@@ -49,6 +56,8 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
+// Funcion para enviar datos del SWAP al Kernel Memory (post-handshake)
+// TODO: usar esto despues del handshake estandar para informar tamanios
 void enviar_handshake_swap(int punto_conexion, t_handshake_swap datos){
     uint32_t tamanio_total = datos.tamanio_total;
     uint32_t tamanio_bloque = datos.tamanio_bloque;
@@ -79,5 +88,3 @@ void preparar_espacio_swap(char* path, uint32_t tamanio, t_log* logger) {
 //    log_info(logger, "Espacio de Swap creado exitosamente en %s (Tamaño: %u bytes)", path, tamanio);
     fclose(file);
 }
-
-

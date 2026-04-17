@@ -1,4 +1,6 @@
 #include <utils/utils.h>
+#include <utils/conexion.h>
+#include <utils/protocolo.h>
 #include "main.h"
 
 t_log* logger;
@@ -26,8 +28,8 @@ int main(int argc, char* argv[]) {
     char* ip_kernel_memoria = config_get_string_value(config, "IP_KERNEL_MEMORIA");
     char* puerto_kernel_memoria = config_get_string_value(config, "PUERTO_KERNEL_MEMORIA");
 
-    int conexion_kernel = crear_conexion(ip_kernel, puerto_kernel);
-    int conexion_kernel_memoria = crear_conexion(ip_kernel_memoria, puerto_kernel_memoria);
+    int conexion_kernel = crear_conexion(ip_kernel, puerto_kernel, logger);
+    int conexion_kernel_memoria = crear_conexion(ip_kernel_memoria, puerto_kernel_memoria, logger);
 
     if (conexion_kernel == -1 || conexion_kernel_memoria == -1){
         log_error(logger, error_de_conexion);
@@ -35,8 +37,8 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    enviar_handshake(conexion_kernel, "CPU");
-    enviar_handshake(conexion_kernel_memoria, "CPU");
+    enviar_handshake(conexion_kernel, MODULO_CPU);
+    enviar_handshake(conexion_kernel_memoria, MODULO_CPU);
 
     log_info(logger, "CPU %s conectada correctamente", id_cpu);
 

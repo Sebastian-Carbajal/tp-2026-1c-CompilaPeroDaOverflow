@@ -1,0 +1,18 @@
+# Enforce LF line endings for text files in this repo
+* text=auto eol=lf
+
+# Explicit rules for common text file types
+*.c text eol=lf
+*.h text eol=lf
+*.sh text eol=lf
+*.mk text eol=lf
+*.txt text eol=lf
+*.md text eol=lf
+
+# Treat common binary files as binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.zip binary
+*.jar binary
