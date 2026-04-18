@@ -27,9 +27,12 @@ int main(int argc, char* argv[]) {
     char* puerto_kernel = config_get_string_value(config, "PUERTO_KERNEL");
     char* ip_kernel_memoria = config_get_string_value(config, "IP_KERNEL_MEMORIA");
     char* puerto_kernel_memoria = config_get_string_value(config, "PUERTO_KERNEL_MEMORIA");
+    char* ip_memory_stick = config_get_string_value(config, "IP_MEMORY_STICK");
+    char* puerto_memory_stick = config_get_string_value(config, "PUERTO_MEMORY_STICK");
 
     int conexion_kernel = crear_conexion(ip_kernel, puerto_kernel, logger);
     int conexion_kernel_memoria = crear_conexion(ip_kernel_memoria, puerto_kernel_memoria, logger);
+    int conexion_memory_stick = crear_conexion(ip_memory_stick, puerto_memory_stick, logger);
 
     if (conexion_kernel == -1 || conexion_kernel_memoria == -1){
         log_error(logger, error_de_conexion);
@@ -39,6 +42,7 @@ int main(int argc, char* argv[]) {
 
     enviar_handshake(conexion_kernel, MODULO_CPU);
     enviar_handshake(conexion_kernel_memoria, MODULO_CPU);
+    enviar_handshake(conexion_memory_stick, MODULO_CPU);
 
     log_info(logger, "CPU %s conectada correctamente", id_cpu);
 
@@ -49,6 +53,7 @@ int main(int argc, char* argv[]) {
 
     close(conexion_kernel);
     close(conexion_kernel_memoria);
+    close(conexion_memory_stick);
 
 
     return 0;
