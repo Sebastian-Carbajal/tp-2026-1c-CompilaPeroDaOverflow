@@ -2,7 +2,10 @@
 #include <utils/conexion.h>
 #include <utils/protocolo.h>
 #include "memory_stick_main.h"
+#include "operaciones_memory_stick.h"
 
+  t_config* config_memory_stick; 
+  t_log* logger_memory_stick;
 
 int main(int argc, char* argv[]) {
   
@@ -13,9 +16,9 @@ int main(int argc, char* argv[]) {
     return EXIT_FAILURE;
   } // Valido que se ingresen correctamente los parametros
  
-  t_config* config_memory_stick = crear_config(argv[1]);
+  config_memory_stick = crear_config(argv[1]);
   char *nivel_log = config_get_string_value(config_memory_stick, "LOG_LEVEL");
-  t_log* logger_memory_stick = iniciar_logger("memory_stick.log", "memory_stick", nivel_log);
+  logger_memory_stick = iniciar_logger("memory_stick.log", "memory_stick", nivel_log);
 
   char* ip_kernel_memory = config_get_string_value(config_memory_stick, "IP_KERNEL_MEMORY");
   char* puerto_kernel_memory = config_get_string_value(config_memory_stick, "PUERTO_KERNEL_MEMORY");
@@ -42,14 +45,40 @@ int main(int argc, char* argv[]) {
     return EXIT_FAILURE;
   }
     else{
-      enviar_handshake(conexion_kernel_memory, MODULO_MEMORY_STICK);
+      if(enviar_handshake(conexion_kernel_memory, MODULO_MEMORY_STICK) == -1){
+    log_error(logger_memory_stick, "Error en handshake con Kernel Memory");
+    log_destroy(logger_memory_stick);
+    config_destroy(config_memory_stick);
+    free(memoria);
+    close(conexion_kernel_memory);
+    return EXIT_FAILURE;
+}
       log_info(logger_memory_stick, "## Conectado a Kernel Memory");
     }
 
 
   char* puerto = config_get_string_value(config_memory_stick, "PUERTO_MEMORY_STICK");
+  if(puerto == NULL){
+    log_error(logger_memory_stick, "ERROR: No encontré 'PUERTO_MEMORY_STICK' en el config. ¡Revisalo!");
+    log_destroy(logger_memory_stick);
+    config_destroy(config_memory_stick);
+    free(memoria);
+    close(conexion_kernel_memory);
+    return EXIT_FAILURE;
+}
+  log_info(logger_memory_stick, "## Creando servidor en puerto %s", puerto);
 
-  int servidor_CPUs = iniciar_servidor(puerto, logger_memory_stick);
+  int servidor_CPUs = crear_servidor(puerto, logger_memory_stick);
+  if(servidor_CPUs == -1){
+    log_error(logger_memory_stick, "Error al crear servidor");
+    log_destroy(logger_memory_stick);
+    config_destroy(config_memory_stick);
+    free(memoria);
+    close(conexion_kernel_memory);
+    return EXIT_FAILURE;
+}
+  log_info(logger_memory_stick, "## Servidor creado: %d", servidor_CPUs);
+
 
   while(1){
     //Espero a que se conecte una CPU
@@ -81,8 +110,5 @@ int main(int argc, char* argv[]) {
 }
 
 
-//VER LOGS MINIMOS
-//CHECKEAR CONFIG
-//DEFINIR ATENDER_CLIENTE
 //LIBERAR TODO BIEN
 //CHECKEAR LIBERACION DE MEMO DEL HILO
