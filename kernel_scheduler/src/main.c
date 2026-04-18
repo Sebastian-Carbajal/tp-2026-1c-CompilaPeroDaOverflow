@@ -4,12 +4,19 @@
 #include <commons/config.h>
 #include <utils/utils.h>
 #include <utils/conexion.h>
+#include <pthread.h>
+#include <unistd.h>
+#include <signal.h>
 #include "main.h"
 
 t_log* logger_scheduler;
 t_config* config_scheduler;
 
+
 int main(int argc, char* argv[]) {
+
+    signal(SIGPIPE, SIG_IGN); //para que funque el poder conectar múltiples cpu
+
     logger_scheduler = iniciar_logger("kernel_scheduler.log", "SCHEDULER", "INFO");
     config_scheduler = crear_config("kernel_scheduler.config");
 
@@ -29,19 +36,44 @@ int main(int argc, char* argv[]) {
     if (socket_servidor != -1) {
         log_info(logger_scheduler, "Esperando conexiones de CPUs o IO");
     
-        int socket_cliente = esperar_cliente(socket_servidor, logger_scheduler);
-        
-        if (socket_cliente != -1) {
-            t_tipo_modulo modulo_conectado = recibir_handshake(socket_cliente);
-            if (modulo_conectado == MODULO_CPU) {
-                log_info(logger_scheduler, "CPU Conectada");
-                enviar_handshake_ok(socket_cliente);
+        while(1) {
+            int socket_cliente = esperar_cliente(socket_servidor, logger_scheduler);
+            
+            if (socket_cliente != -1) {
+                t_tipo_modulo modulo_conectado = recibir_handshake(socket_cliente);
+                
+                if (modulo_conectado == MODULO_CPU) {
+                    log_info(logger_scheduler, "CPU Conectada");
+                    enviar_handshake_ok(socket_cliente);
+
+                    int* fd_cliente = malloc(sizeof(int));
+                    *fd_cliente = socket_cliente;
+
+                    pthread_t hilo_cpu;
+                    pthread_create(&hilo_cpu, NULL, atender_conexion_cpu, fd_cliente);
+                    pthread_detach(hilo_cpu); 
+                }
             }
         }
     }
+
 
     config_destroy(config_scheduler);
     log_destroy(logger_scheduler);
 
     return EXIT_SUCCESS;
 }
+
+// ekecuta por un hilo nuevo cada vez que una cpu se conecta
+void* atender_conexion_cpu(void* arg) {
+    int socket_cliente = *(int*)arg;
+    free(arg);
+
+    log_info(logger_scheduler, "Hilo iniciado para atender a la CPU en el socket %d", socket_cliente);
+
+    while(1) {
+        sleep(1); 
+    }
+
+    return NULL;
+}   

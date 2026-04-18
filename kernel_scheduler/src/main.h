@@ -11,6 +11,8 @@
 #include <utils/utils.h>
 #include <utils/conexion.h>
 
+void* atender_conexion_cpu(void* arg);
+
 
 
 
