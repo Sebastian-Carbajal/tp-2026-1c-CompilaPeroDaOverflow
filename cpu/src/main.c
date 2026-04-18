@@ -34,7 +34,8 @@ int main(int argc, char* argv[]) {
     int conexion_kernel_memoria = crear_conexion(ip_kernel_memoria, puerto_kernel_memoria, logger);
     int conexion_memory_stick = crear_conexion(ip_memory_stick, puerto_memory_stick, logger);
 
-    if (conexion_kernel == -1 || conexion_kernel_memoria == -1){
+    if (conexion_kernel == -1 || conexion_kernel_memoria == -1 //|| conexion_memory_stick == -1 por si falla la conexión con el stick
+    ){
         log_error(logger, error_de_conexion);
 
         return EXIT_FAILURE;
