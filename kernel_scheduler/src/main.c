@@ -53,6 +53,10 @@ int main(int argc, char* argv[]) {
                     pthread_create(&hilo_cpu, NULL, atender_conexion_cpu, fd_cliente);
                     pthread_detach(hilo_cpu); 
                 }
+                else if(modulo_conectado == MODULO_IO) {
+                    log_info(logger_scheduler, "I/O conectada");
+                    enviar_handshake_ok(socket_cliente);
+                }
             }
         }
     }
