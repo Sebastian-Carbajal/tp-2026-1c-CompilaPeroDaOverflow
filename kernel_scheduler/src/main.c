@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include "main.h"
+#include <utils/proceso.h>
 
 t_log* logger_scheduler;
 t_config* config_scheduler;
