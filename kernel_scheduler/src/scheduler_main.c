@@ -7,13 +7,29 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <signal.h>
-#include "main.h"
+#include "scheduler_main.h"
+#include "planificador_largo_plazo.h"
+#include "planificador_corto_plazo.h"
+#include "hilo_cpu.h"
 
 t_log* logger_scheduler;
 t_config* config_scheduler;
+t_list *cola_new   = NULL;
+t_list *cola_ready = NULL;
+t_list *cola_exec  = NULL;
+
+pthread_mutex_t mutex_new  = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_exec  = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t  cond_largo_plazo = PTHREAD_COND_INITIALIZER;
+pthread_cond_t  cond_corto_plazo = PTHREAD_COND_INITIALIZER;
 
 
 int main(int argc, char* argv[]) {
+
+    cola_new  = list_create();
+    cola_ready = list_create();
+    cola_exec  = list_create();
 
     signal(SIGPIPE, SIG_IGN); //para que funque el poder conectar múltiples cpu
 
@@ -29,7 +45,12 @@ int main(int argc, char* argv[]) {
     if (socket_memoria != -1) {
         log_info(logger_scheduler, "Conectado a Kernel Memory");
         enviar_handshake(socket_memoria, MODULO_KERNEL_SCHEDULER);
-    } 
+    }
+
+    pthread_t hilo_largo_plazo, hilo_corto_plazo;
+    pthread_create(&hilo_largo_plazo,  NULL, planificador_largo_plazo, NULL);
+    pthread_create(&hilo_corto_plazo,  NULL, planificador_corto_plazo, NULL); 
+    
 
     int socket_servidor = crear_servidor(puerto_escucha, logger_scheduler);
     
