@@ -13,9 +13,9 @@
 
 void* atender_conexion_cpu(void* arg);
 
-t_list *cola_new   = NULL;
-t_list *cola_ready = NULL;
-t_list *cola_exec   = NULL;
+extern t_list *cola_new;
+extern t_list *cola_ready;
+extern t_list *cola_exec;
 
 extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_ready;

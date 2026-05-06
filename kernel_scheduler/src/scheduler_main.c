@@ -10,7 +10,8 @@
 #include "scheduler_main.h"
 #include "planificador_largo_plazo.h"
 #include "planificador_corto_plazo.h"
-#include "hilo_cpu.h"
+#include "conexiones_scheduler/conexion_con_cpu.h"
+
 
 t_log* logger_scheduler;
 t_config* config_scheduler;
@@ -50,10 +51,12 @@ int main(int argc, char* argv[]) {
     pthread_t hilo_largo_plazo, hilo_corto_plazo;
     pthread_create(&hilo_largo_plazo,  NULL, planificador_largo_plazo, NULL);
     pthread_create(&hilo_corto_plazo,  NULL, planificador_corto_plazo, NULL); 
-    
+
 
     int socket_servidor = crear_servidor(puerto_escucha, logger_scheduler);
     
+
+    //ACA HABRIA QUE HACER UN HILO QUE SEA ATENDER CONEXIONES Y PONER TODA ESTA LOGICA AHI
     if (socket_servidor != -1) {
         log_info(logger_scheduler, "Esperando conexiones de CPUs o IO");
     
@@ -88,17 +91,3 @@ int main(int argc, char* argv[]) {
 
     return EXIT_SUCCESS;
 }
-
-// ekecuta por un hilo nuevo cada vez que una cpu se conecta
-void* atender_conexion_cpu(void* arg) {
-    int socket_cliente = *(int*)arg;
-    free(arg);
-
-    log_info(logger_scheduler, "Hilo iniciado para atender a la CPU en el socket %d", socket_cliente);
-
-    while(1) {
-        sleep(1); 
-    }
-
-    return NULL;
-}   
