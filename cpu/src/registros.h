@@ -21,6 +21,16 @@ typedef struct {
 
 } t_registros;
 
+typedef enum {
+    REG_8,
+    REG_32
+} t_tipo_registro;
+
+typedef struct {
+    void* ptr;
+    t_tipo_registro tipo;
+} t_registro_ref;   // Referencia al registro y da el tamaño
+
 void inicializar_registros(t_registros* registros);
 
 void* obtener_registro(t_registros* registros, char* nombre);
