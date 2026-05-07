@@ -1,5 +1,4 @@
 #include "proceso.h"
-#include "scheduler_main.h"
 
 char* estado_a_string(p_estados estado) {
     switch(estado) {
@@ -14,14 +13,42 @@ char* estado_a_string(p_estados estado) {
     }
     }
 
-void cambiar_estado(t_proceso* proceso, p_estados nuevo_estado) {
-    log_info(logger_planif, "## (%d) Pasa del estado %s al estado %s", 
+void cambiar_estado(t_proceso* proceso, p_estados nuevo_estado, t_log* logger_scheduler) {
+    log_info(logger_scheduler, "## (%d) Pasa del estado %s al estado %s", 
              proceso->pid,
              estado_a_string(proceso->estadoProceso),
              estado_a_string(nuevo_estado));
     proceso->estadoProceso = nuevo_estado;
 }
 
-int   buscar_posicion(t_list* cola, int pid) { ... }
-t_proceso* crear_proceso(char* path, int prioridad) { ... }
+int   buscar_posicion(t_list* cola, int pid) {
+     for (int i = 0; i < list_size(cola); i++) {
+        t_proceso* proceso = list_get(cola, i);
+        if (proceso->pid == pid) {
+            return i;
+        }
+    }
+    return -1; // no encontrado
+}
+
+static int contador_pid = 0;
+
+t_proceso* crear_proceso(char* path, int prioridad) {
+
+    t_proceso* proceso = malloc(sizeof(t_proceso));
+
+    proceso->pid = generar_pid_unico();
+
+    proceso->path = strdup(path);
+    proceso->prioridad = prioridad;
+    proceso->estadoProceso = NEW;
+    return proceso;
+    }
+
+int generar_pid_unico(){
+    int pid_unico = contador_pid;
+    contador_pid++;
+
+    return pid_unico;
+}
 

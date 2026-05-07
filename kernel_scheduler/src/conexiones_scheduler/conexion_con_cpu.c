@@ -1,8 +1,8 @@
 #include "conexion_con_cpu.h"
 #include "../scheduler_main.h"
-#include "../proceso.h"
-#include "../planificador_corto_plazo.h"
-#include "../planificador_largo_plazo.h"
+#include <utils/proceso.h>
+#include "../planificadores/planificador_corto_plazo.h"
+#include "../planificadores/planificador_largo_plazo.h"
 
 void* atender_conexion_cpu(void* arg) {
 

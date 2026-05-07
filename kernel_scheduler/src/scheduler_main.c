@@ -8,8 +8,8 @@
 #include <unistd.h>
 #include <signal.h>
 #include "scheduler_main.h"
-#include "planificador_largo_plazo.h"
-#include "planificador_corto_plazo.h"
+#include "planificadores/planificador_largo_plazo.h"
+#include "planificadores/planificador_corto_plazo.h"
 #include "conexiones_scheduler/conexion_con_cpu.h"
 
 

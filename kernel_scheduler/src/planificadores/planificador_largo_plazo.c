@@ -1,6 +1,6 @@
 #include "planificador_largo_plazo.h"
-#include "scheduler_main.h"
-#include "proceso.h"
+#include "../scheduler_main.h"
+#include <utils/proceso.h>
 
 void* planificador_largo_plazo(void* arg) {
     while (1) {
@@ -15,8 +15,10 @@ void* planificador_largo_plazo(void* arg) {
         crear_proceso_en_memoria(proceso);
 
         pthread_mutex_lock(&mutex_ready);
-        cambiar_estado(proceso, READY);
+
+        cambiar_estado(proceso, READY, logger_scheduler);
         list_add(cola_ready, proceso);
+
         pthread_mutex_unlock(&mutex_ready);
 
         pthread_cond_signal(&cond_corto_plazo);
