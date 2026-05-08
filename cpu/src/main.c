@@ -2,6 +2,8 @@
 #include <utils/conexion.h>
 #include <utils/protocolo.h>
 #include "main.h"
+#include <stdio.h>
+#include <registros.h>
 
 t_log* logger;
 t_config* config;
