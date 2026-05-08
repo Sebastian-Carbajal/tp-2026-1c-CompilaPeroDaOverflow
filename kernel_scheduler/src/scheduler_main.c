@@ -7,13 +7,30 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <signal.h>
-#include "main.h"
+#include "scheduler_main.h"
+#include "planificadores/planificador_largo_plazo.h"
+#include "planificadores/planificador_corto_plazo.h"
+#include "conexiones_scheduler/conexion_con_cpu.h"
+
 
 t_log* logger_scheduler;
 t_config* config_scheduler;
+t_list *cola_new   = NULL;
+t_list *cola_ready = NULL;
+t_list *cola_exec  = NULL;
+
+pthread_mutex_t mutex_new  = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_exec  = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t  cond_largo_plazo = PTHREAD_COND_INITIALIZER;
+pthread_cond_t  cond_corto_plazo = PTHREAD_COND_INITIALIZER;
 
 
 int main(int argc, char* argv[]) {
+
+    cola_new  = list_create();
+    cola_ready = list_create();
+    cola_exec  = list_create();
 
     signal(SIGPIPE, SIG_IGN); //para que funque el poder conectar múltiples cpu
 
@@ -29,10 +46,17 @@ int main(int argc, char* argv[]) {
     if (socket_memoria != -1) {
         log_info(logger_scheduler, "Conectado a Kernel Memory");
         enviar_handshake(socket_memoria, MODULO_KERNEL_SCHEDULER);
-    } 
+    }
+
+    pthread_t hilo_largo_plazo, hilo_corto_plazo;
+    pthread_create(&hilo_largo_plazo,  NULL, planificador_largo_plazo, NULL);
+    pthread_create(&hilo_corto_plazo,  NULL, planificador_corto_plazo, NULL); 
+
 
     int socket_servidor = crear_servidor(puerto_escucha, logger_scheduler);
     
+
+    //ACA HABRIA QUE HACER UN HILO QUE SEA ATENDER CONEXIONES Y PONER TODA ESTA LOGICA AHI
     if (socket_servidor != -1) {
         log_info(logger_scheduler, "Esperando conexiones de CPUs o IO");
     
@@ -53,6 +77,10 @@ int main(int argc, char* argv[]) {
                     pthread_create(&hilo_cpu, NULL, atender_conexion_cpu, fd_cliente);
                     pthread_detach(hilo_cpu); 
                 }
+                else if(modulo_conectado == MODULO_IO) {
+                    log_info(logger_scheduler, "I/O conectada");
+                    enviar_handshake_ok(socket_cliente);
+                }
             }
         }
     }
@@ -63,17 +91,3 @@ int main(int argc, char* argv[]) {
 
     return EXIT_SUCCESS;
 }
-
-// ekecuta por un hilo nuevo cada vez que una cpu se conecta
-void* atender_conexion_cpu(void* arg) {
-    int socket_cliente = *(int*)arg;
-    free(arg);
-
-    log_info(logger_scheduler, "Hilo iniciado para atender a la CPU en el socket %d", socket_cliente);
-
-    while(1) {
-        sleep(1); 
-    }
-
-    return NULL;
-}   
