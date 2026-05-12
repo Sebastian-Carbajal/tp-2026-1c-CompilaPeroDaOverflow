@@ -33,6 +33,6 @@ typedef struct {
 
 void inicializar_registros(t_registros* registros);
 
-void* obtener_registro(t_registros* registros, char* nombre);
+t_registro_ref obtener_registro(t_registros* registros, char* nombre);
 
 #endif
