@@ -12,7 +12,7 @@ typedef enum {
 
 typedef enum {
     HANDSHAKE,
-    HANDSHAKE_OK
+    HANDSHAKE_OK,
     
 } t_op_code;
 

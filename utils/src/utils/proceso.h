@@ -16,7 +16,7 @@ typedef struct{
     int prioridad;
     int pid;
     char *path;
-}   t_proceso
+}   t_proceso;
 
 extern static int contador_pid = 0;
 

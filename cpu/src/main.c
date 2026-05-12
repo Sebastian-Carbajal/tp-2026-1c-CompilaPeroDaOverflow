@@ -4,6 +4,8 @@
 #include "main.h"
 #include <stdio.h>
 #include <registros.h>
+#include <contexto.h>
+#include <instrucciones.h>
 
 t_log* logger;
 t_config* config;
@@ -51,6 +53,18 @@ int main(int argc, char* argv[]) {
     
 
     log_info(logger, "CPU %s conectada correctamente", id_cpu);
+
+    t_contexto_ejecucion contexto;
+
+    contexto.pid = recibir_pid(conexion_kernel);
+
+    inicializar_registros(&contexto.registros);
+
+    ciclo_instruccion(
+        conexion_kernel_memoria,
+        conexion_kernel,
+        &contexto
+    );
 
 
     config_destroy(config);
