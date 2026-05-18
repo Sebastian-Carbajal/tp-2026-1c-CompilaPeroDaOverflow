@@ -33,7 +33,7 @@ int   buscar_posicion(t_list* cola, int pid) {
 
 static int contador_pid = 0;
 
-t_proceso* crear_proceso(char* path, int prioridad) {
+t_proceso* crear_proceso(char* path, int prioridad, t_log* logger_scheduler) {
 
     t_proceso* proceso = malloc(sizeof(t_proceso));
 
@@ -42,6 +42,8 @@ t_proceso* crear_proceso(char* path, int prioridad) {
     proceso->path = strdup(path);
     proceso->prioridad = prioridad;
     proceso->estadoProceso = NEW;
+
+    log_info(logger_scheduler, "(%d) Se crea el proceso - Estado: New")
     return proceso;
     }
 
