@@ -9,7 +9,7 @@ void* planificador_corto_plazo(void* arg) {
             pthread_cond_wait(&cond_corto_plazo, &mutex_ready);
         }
 
-        t_proceso* proceso = sacar_proceso_por_algoritmo(cola_ready, algoritmo);
+        t_proceso* proceso = sacar_proceso_por_algoritmo(cola_ready, algoritmo_planificacion);
         pthread_mutex_unlock(&mutex_ready);
 
         pthread_mutex_lock(&mutex_exec);

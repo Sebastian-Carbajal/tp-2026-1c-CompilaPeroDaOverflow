@@ -13,5 +13,6 @@ typedef struct {
 } t_cpu;
 
 void* atender_conexion_cpu(void* arg);
+char* motivo_a_string(t_motivo motivo);
 
 #endif

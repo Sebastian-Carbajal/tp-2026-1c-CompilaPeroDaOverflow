@@ -40,6 +40,7 @@ int main(int argc, char* argv[]) {
     char* ip_memoria = config_get_string_value(config_scheduler, "IP_MEMORIA");
     char* puerto_memoria = config_get_string_value(config_scheduler, "PUERTO_MEMORIA");
     char* puerto_escucha = config_get_string_value(config_scheduler, "PUERTO_ESCUCHA");
+    char* algoritmo_planificacion = config_get_string_value(config_scheduler, "PLANIFICATION_ALGORITHM");
 
     int socket_memoria = crear_conexion(ip_memoria, puerto_memoria, logger_scheduler);
     

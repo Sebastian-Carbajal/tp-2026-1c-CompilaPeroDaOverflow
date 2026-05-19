@@ -30,4 +30,27 @@ typedef struct {
 
 } t_paquete;
 
+typedef enum {
+    INIT_PROC,
+    FIN_QUANTUM,
+    IO_SOLICITADA,
+    EXIT,
+    SEG_FAULT,
+    MUTEX_CREATE,
+    MUTEX_LOCK,
+    MUTEX_UNLOCK,
+    MEM_ALLOC,
+    MEM_FREE,
+} t_motivo_resultado_cpu;
+
+
+
+typedef struct {
+    int pid;
+    int id_cpu;
+    t_motivo motivo;
+    char* path;      // para INIT_PROC
+    int prioridad;   // para INIT_PROC
+} t_resultado;
+
 #endif

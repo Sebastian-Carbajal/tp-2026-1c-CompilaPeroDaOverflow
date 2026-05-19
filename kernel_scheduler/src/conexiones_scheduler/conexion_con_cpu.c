@@ -3,6 +3,7 @@
 #include <utils/proceso.h>
 #include "../planificadores/planificador_corto_plazo.h"
 #include "../planificadores/planificador_largo_plazo.h"
+#include "../mutex_scheduler.h"
 
 
 //SE ENCARGARIA DE LAS SYSCALLS Y FIN DE QUANTUM DE UN PROCESO
@@ -67,9 +68,40 @@ void* atender_conexion_cpu(void* arg) {
                 //ENTONCES EN t_resultado_cpu SE MANDA EL ID DEL CPU, SE LE CAMBIA EL ESTADO
                 // LA LISTA TAMBIEN SERVIRIA PARA PODER ASIGNAR LOS PROCESOS A LAS CPUS EN EL PLANIF CORTO PLAZO, HABRIA UNA FUNCION hay_cpu_libre
             }
-            case IO_SOLICITADA: { ... }
+            case MUTEX_CREATE:{
+                //CREAR EL MUTEX, NO SE COMO HACER CON EL NOMBRE
+                break;
+            }
+            case MUTEX_LOCK{
+                //FALTA IMPLEMENTAR, 
+                break;
+            }
+            case MUTEX_UNLOCK{
+                //FALTA IMPLEMENTAR,
+                break;
+            }
+            case IO_SOLICITADA: {
+                //ACA SERIA CUANDO UN PROCESO SOLICITA IO
+             }
             case EXIT: { ... }
+            case 
         }
     }
     return NULL;
+}
+
+char* motivo_a_string(t_motivo motivo) {
+    switch(motivo) {
+        case INIT_PROC: return "INIT_PROC";
+        case FIN_QUANTUM: return "FIN_QUANTUM";
+        case IO_SOLICITADA: return "IO_SOLICITADA";
+        case EXIT: return "EXIT";
+        case SEG_FAULT: return "SEG_FAULT";
+        case MUTEX_CREATE: return "MUTEX_CREATE";
+        case MUTEX_LOCK: return "MUTEX_LOCK";
+        case MUTEX_UNLOCK: return "MUTEX_UNLOCK";
+        case MEM_ALLOC: return "MEM_ALLOC";
+        case MEM_FREE: return "MEM_FREE";
+        default: return "DESCONOCIDO";
+    }
 }
