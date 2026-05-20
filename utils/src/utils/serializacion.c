@@ -90,3 +90,49 @@ void eliminar_paquete(t_paquete* paquete) {
 
     free(paquete);
 }
+
+char* recibir_instruccion(
+    int socket
+) {
+
+    t_op_code codigo =
+        recibir_operacion(socket);
+
+    if(codigo !=
+        RESPUESTA_INSTRUCCION){
+        return NULL;
+    }
+
+    int size;
+
+    void* buffer =
+        recibir_buffer(
+            &size,
+            socket
+        );
+
+    int offset = 0;
+
+    int length;
+
+    memcpy(
+        &length,
+        (char*)buffer + offset,
+        sizeof(int)
+    );
+
+    offset += sizeof(int);
+
+    char* instruccion =
+        malloc(length);
+
+    memcpy(
+        instruccion,
+        (char*)buffer + offset,
+        length
+    );
+
+    free(buffer);
+
+    return instruccion;
+}

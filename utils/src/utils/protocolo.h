@@ -13,6 +13,8 @@ typedef enum {
 typedef enum {
     HANDSHAKE,
     HANDSHAKE_OK,
+    PETICION_INSTRUCCION,
+    RESPUESTA_INSTRUCCION,
     
 } t_op_code;
 
