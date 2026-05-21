@@ -13,4 +13,12 @@ typedef struct {
 
 } t_instruccion;
 
+t_instruccion* decode(
+    char* instruccion_raw
+);
+
+void destruir_instruccion(
+    t_instruccion* instruccion
+);
+
 #endif
