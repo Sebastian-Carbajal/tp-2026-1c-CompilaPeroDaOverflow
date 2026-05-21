@@ -1,7 +1,7 @@
 #ifndef INSTRUCCIONES_H
 #define INSTRUCCIONES_H
 
-#define MAX_PARAMETROS 3
+#define MAX_PARAMETROS 5
 
 typedef struct {
 

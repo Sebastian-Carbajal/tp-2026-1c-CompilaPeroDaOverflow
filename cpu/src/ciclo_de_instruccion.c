@@ -47,7 +47,7 @@ void ciclo_instruccion(int socket_kernel, int socket_memoria, int pid, t_registr
             fetch(
                 socket_memoria,
                 pid,
-                registros->PC
+                registros->PC++
             );
 
         t_instruccion* instruccion = decode(instruccion_raw);

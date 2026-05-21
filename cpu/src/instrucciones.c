@@ -2,17 +2,21 @@
 #include <stdlib.h>
 #include <string.h>
 
-t_contexto_ejecucion contexto;
+void incializar_CPU(){
+
+    t_contexto_ejecucion contexto;
 
     contexto.pid = recibir_pid(conexion_kernel);
 
     inicializar_registros(&contexto.registros);
 
     ciclo_instruccion(
-        conexion_kernel_memoria,
         conexion_kernel,
-        &contexto
+        conexion_kernel_memoria,
+        contexto.pid,
+        &contexto.registros
     );
+}
 
 t_instruccion* decode(char* instruccion_raw) {
 
@@ -26,7 +30,7 @@ t_instruccion* decode(char* instruccion_raw) {
 
     instruccion->nombre = strdup(token);
 
-    while((token = strtok(NULL, " ")) != NULL) {
+    while(token != NULL && instruccion->cantidad_parametros < MAX_PARAMETROS) {
 
         instruccion->parametros[instruccion->cantidad_parametros] = strdup(token);
 
