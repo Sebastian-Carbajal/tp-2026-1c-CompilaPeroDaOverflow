@@ -55,7 +55,18 @@ int main(int argc, char* argv[]) {
     log_info(logger, "CPU %s conectada correctamente", id_cpu);
 
     
+    t_registros registros;
 
+    inicializar_registros(&registros);
+
+    int pid = recibir_pid(conexion_kernel);
+
+    ciclo_instruccion(
+        conexion_kernel,
+        conexion_kernel_memoria,
+        pid,
+        &registros
+    );
 
     config_destroy(config);
 

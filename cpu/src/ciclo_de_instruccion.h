@@ -1,5 +1,5 @@
-#ifndef CICLO_INSTRUCCION_H_
-#define CICLO_INSTRUCCION_H_
+#ifndef CICLO_DE_INSTRUCCION_H_
+#define CICLO_DE_INSTRUCCION_H_
 
 #include "registros.h"
 

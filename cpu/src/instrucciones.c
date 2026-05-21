@@ -2,21 +2,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-void incializar_CPU(){
-
-    t_contexto_ejecucion contexto;
-
-    contexto.pid = recibir_pid(conexion_kernel);
-
-    inicializar_registros(&contexto.registros);
-
-    ciclo_instruccion(
-        conexion_kernel,
-        conexion_kernel_memoria,
-        contexto.pid,
-        &contexto.registros
-    );
-}
 
 t_instruccion* decode(char* instruccion_raw) {
 
