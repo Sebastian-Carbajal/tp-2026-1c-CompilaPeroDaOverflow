@@ -81,14 +81,23 @@ int main(int argc, char* argv[]) {
                 else if(modulo_conectado == MODULO_IO) {
                     log_info(logger_scheduler, "I/O conectada");
                     enviar_handshake_ok(socket_cliente);
+
+//                    int* fd_io = malloc(sizeof(int));
+//                    *fd_io = socket_cliente;
+
+//                    pthread_t hilo_io;
+
+//                    Crear función atender_conexion_io
+//                    pthread_create(&hilo_io, NULL, //atender_conexion_io//, fd_io);
+//                    pthread_detach(hilo_io); 
+
                 }
             }
         }
     }
-
-
+    
     config_destroy(config_scheduler);
     log_destroy(logger_scheduler);
-
+    
     return EXIT_SUCCESS;
 }

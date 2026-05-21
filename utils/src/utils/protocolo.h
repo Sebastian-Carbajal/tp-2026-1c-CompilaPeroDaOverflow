@@ -1,6 +1,7 @@
 #ifndef UTILS_PROTOCOLO_H_
 #define UTILS_PROTOCOLO_H_
 
+
 typedef enum {
     MODULO_KERNEL_SCHEDULER,
     MODULO_KERNEL_MEMORY,
@@ -15,7 +16,12 @@ typedef enum {
     HANDSHAKE_OK,
     PETICION_INSTRUCCION,
     RESPUESTA_INSTRUCCION,
-    
+    IO_STDIN,
+    PETICION_ESCRITURA_A_MEMORIA, // PARA STDIN
+    RESPUESTA_OK_MEMORIA,         // PARA STDIN
+    IO_STDOUT,
+    IO_SLEEP,
+    IO_FIN_OPERACION,
 } t_op_code;
 
 typedef struct {
