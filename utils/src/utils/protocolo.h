@@ -1,6 +1,9 @@
 #ifndef UTILS_PROTOCOLO_H_
 #define UTILS_PROTOCOLO_H_
 
+#include <stdint.h>
+#include <stdlib.h>
+
 
 typedef enum {
     MODULO_KERNEL_SCHEDULER,

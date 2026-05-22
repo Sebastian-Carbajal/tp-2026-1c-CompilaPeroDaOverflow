@@ -2,11 +2,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>
+#include <unistd.h>
 #include <commons/log.h>
 #include <commons/config.h>
 #include <commons/collections/list.h>
 #include <utils/conexion.h>
 #include <utils/protocolo.h>
+#include <utils/serializacion.h>
 
 t_log* logger;
 t_config* config;
@@ -19,17 +21,147 @@ int socket_swap;
 pthread_mutex_t mutex_lista_cpu;
 pthread_mutex_t mutex_lista_memory_stick;
 
+// --- Estructuras para procesos ---
+
+typedef struct {
+    int pid;
+    t_list* instrucciones;
+} t_proceso_memoria;
+
+t_list* lista_procesos;
+pthread_mutex_t mutex_procesos;
+
+char* scripts_basepath;
+int instruction_delay;
+
+// --- Funciones de procesos ---
+
+t_proceso_memoria* buscar_proceso(int pid) {
+    pthread_mutex_lock(&mutex_procesos);
+    for (int i = 0; i < list_size(lista_procesos); i++) {
+        t_proceso_memoria* proc = list_get(lista_procesos, i);
+        if (proc->pid == pid) {
+            pthread_mutex_unlock(&mutex_procesos);
+            return proc;
+        }
+    }
+    pthread_mutex_unlock(&mutex_procesos);
+    return NULL;
+}
+
+t_list* cargar_instrucciones(char* path_relativo) {
+    char path_completo[512];
+    snprintf(path_completo, sizeof(path_completo), "%s/%s", scripts_basepath, path_relativo);
+
+    FILE* archivo = fopen(path_completo, "r");
+    if (archivo == NULL) {
+        log_error(logger, "No se pudo abrir el archivo de instrucciones: %s", path_completo);
+        return NULL;
+    }
+
+    t_list* instrucciones = list_create();
+    char linea[256];
+
+    while (fgets(linea, sizeof(linea), archivo) != NULL) {
+        size_t len = strlen(linea);
+        if (len > 0 && linea[len - 1] == '\n') {
+            linea[len - 1] = '\0';
+        }
+        list_add(instrucciones, strdup(linea));
+    }
+
+    fclose(archivo);
+    return instrucciones;
+}
+
+void km_crear_proceso(int pid, char* path_instrucciones) {
+    t_proceso_memoria* nuevo = malloc(sizeof(t_proceso_memoria));
+    nuevo->pid = pid;
+    nuevo->instrucciones = cargar_instrucciones(path_instrucciones);
+
+    pthread_mutex_lock(&mutex_procesos);
+    list_add(lista_procesos, nuevo);
+    pthread_mutex_unlock(&mutex_procesos);
+
+    log_info(logger, "## PID: %d - Proceso Creado", pid);
+}
+
+char* obtener_instruccion(int pid, uint32_t pc) {
+    t_proceso_memoria* proc = buscar_proceso(pid);
+    if (proc == NULL || proc->instrucciones == NULL) return NULL;
+    if (pc >= list_size(proc->instrucciones)) return NULL;
+    return list_get(proc->instrucciones, pc);
+}
+
+// --- Atención a clientes ---
+
 void* atender_cpu(void* arg) {
     int fd_cpu = *(int*)arg;
     free(arg);
     log_info(logger, "Hilo de CPU iniciado - FD: %d", fd_cpu);
-    return NULL;
-}
 
-void* atender_memory_stick(void* arg) {
-    int fd_stick = *(int*)arg;
-    free(arg);
-    log_info(logger, "Hilo de Memory Stick iniciado - FD: %d", fd_stick);
+    while (true) {
+        t_op_code operacion = recibir_operacion(fd_cpu);
+
+        if (operacion == -1) {
+            log_info(logger, "CPU desconectada - FD: %d", fd_cpu);
+            break;
+        }
+
+        switch (operacion) {
+            case PETICION_INSTRUCCION: {
+                int size;
+                void* buffer = recibir_buffer(&size, fd_cpu);
+
+                int offset = 0;
+                int pid;
+                uint32_t pc;
+
+                memcpy(&pid, (char*)buffer + offset, sizeof(int));
+                offset += sizeof(int);
+                memcpy(&pc, (char*)buffer + offset, sizeof(uint32_t));
+
+                free(buffer);
+
+                usleep(instruction_delay * 1000);
+
+                char* instruccion = obtener_instruccion(pid, pc);
+
+                if (instruccion != NULL) {
+                    log_info(logger, "## PID: %d - Obtener instrucción: %u - Instrucción: %s", pid, pc, instruccion);
+                    enviar_instruccion(fd_cpu, instruccion);
+                } else {
+                    log_error(logger, "## PID: %d - Instrucción no encontrada en PC: %u", pid, pc);
+                    enviar_instruccion(fd_cpu, "");
+                }
+                break;
+            }
+
+            case LEER_MEMORIA: {
+                int size;
+                void* buffer = recibir_buffer(&size, fd_cpu);
+                free(buffer);
+                log_info(logger, "Lectura de memoria (MOCK)");
+                enviar_respuesta_ok_paquete(fd_cpu, RESPUESTA_OK_MEMORIA);
+                break;
+            }
+
+            case PETICION_ESCRITURA_A_MEMORIA: {
+                int size;
+                void* buffer = recibir_buffer(&size, fd_cpu);
+                free(buffer);
+                log_info(logger, "Escritura de memoria (MOCK)");
+                enviar_respuesta_ok_paquete(fd_cpu, RESPUESTA_OK_MEMORIA);
+                break;
+            }
+
+            default:
+                log_error(logger, "Operación desconocida de CPU: %d", operacion);
+                break;
+        }
+    }
+
+    close(fd_cpu);
     return NULL;
 }
 
@@ -37,6 +169,58 @@ void* atender_scheduler(void* arg) {
     int fd_scheduler = *(int*)arg;
     free(arg);
     log_info(logger, "Hilo de Kernel Scheduler iniciado - FD: %d", fd_scheduler);
+
+    while (true) {
+        t_op_code operacion = recibir_operacion(fd_scheduler);
+
+        if (operacion == -1) {
+            log_info(logger, "Kernel Scheduler desconectado");
+            break;
+        }
+
+        switch (operacion) {
+            case LEER_MEMORIA: {
+                int size;
+                void* buffer = recibir_buffer(&size, fd_scheduler);
+                free(buffer);
+                log_info(logger, "Lectura de memoria desde Scheduler (MOCK)");
+                enviar_respuesta_ok_paquete(fd_scheduler, RESPUESTA_OK_MEMORIA);
+                break;
+            }
+
+            case PETICION_ESCRITURA_A_MEMORIA: {
+                int size;
+                void* buffer = recibir_buffer(&size, fd_scheduler);
+                free(buffer);
+                log_info(logger, "Escritura de memoria desde Scheduler (MOCK)");
+                enviar_respuesta_ok_paquete(fd_scheduler, RESPUESTA_OK_MEMORIA);
+                break;
+            }
+
+            default:
+                log_error(logger, "Operación desconocida del Scheduler: %d", operacion);
+                break;
+        }
+    }
+
+    close(fd_scheduler);
+    return NULL;
+}
+
+void* atender_memory_stick(void* arg) {
+    int fd_stick = *(int*)arg;
+    free(arg);
+    log_info(logger, "Hilo de Memory Stick iniciado - FD: %d", fd_stick);
+
+    while (true) {
+        t_op_code operacion = recibir_operacion(fd_stick);
+        if (operacion == -1) {
+            log_info(logger, "Memory Stick desconectada - FD: %d", fd_stick);
+            break;
+        }
+    }
+
+    close(fd_stick);
     return NULL;
 }
 
@@ -44,8 +228,20 @@ void* atender_swap(void* arg) {
     int fd_swap = *(int*)arg;
     free(arg);
     log_info(logger, "Hilo de SWAP iniciado - FD: %d", fd_swap);
+
+    while (true) {
+        t_op_code operacion = recibir_operacion(fd_swap);
+        if (operacion == -1) {
+            log_info(logger, "SWAP desconectado - FD: %d", fd_swap);
+            break;
+        }
+    }
+
+    close(fd_swap);
     return NULL;
 }
+
+// --- Espera de conexiones ---
 
 void* esperar_conexiones(void* arg) {
     int socket_servidor = *(int*)arg;
@@ -125,6 +321,8 @@ void* esperar_conexiones(void* arg) {
     return NULL;
 }
 
+// --- Main ---
+
 int main(int argc, char* argv[]) {
     if (argc < 2) {
         printf("Uso: ./bin/kernel_memory [Archivo Config]\n");
@@ -146,6 +344,12 @@ int main(int argc, char* argv[]) {
     }
 
     log_info(logger, "Iniciando Kernel Memory");
+
+    scripts_basepath = config_get_string_value(config, "SCRIPTS_BASEPATH");
+    instruction_delay = config_get_int_value(config, "INSTRUCTION_DELAY");
+
+    lista_procesos = list_create();
+    pthread_mutex_init(&mutex_procesos, NULL);
 
     lista_sockets_cpu = list_create();
     lista_sockets_memory_stick = list_create();
@@ -171,8 +375,10 @@ int main(int argc, char* argv[]) {
     pthread_join(hilo_conexiones, NULL);
 
     close(socket_servidor);
+    list_destroy(lista_procesos);
     list_destroy(lista_sockets_cpu);
     list_destroy(lista_sockets_memory_stick);
+    pthread_mutex_destroy(&mutex_procesos);
     pthread_mutex_destroy(&mutex_lista_cpu);
     pthread_mutex_destroy(&mutex_lista_memory_stick);
     log_destroy(logger);
