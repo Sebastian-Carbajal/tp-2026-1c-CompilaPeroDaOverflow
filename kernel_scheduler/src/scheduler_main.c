@@ -79,19 +79,18 @@ int main(int argc, char* argv[]) {
         pthread_detach(hilo_conexiones);
     }
 
-    // Esperamos a que al menos una CPU se conecte antes de inyectar proceso
-    log_info(logger_scheduler, "Esperando a que se conecte al menos una CPU...");
-    while(socket_cpu_global == -1) { usleep(100000); } // 100ms polling
-    sleep(1); // dar tiempo a que el hilo de CPU termine de inicializarse
 
-    log_info(logger_scheduler, "Inyectando proceso dummy para probar...");
+    log_info(logger_scheduler, "Esperando a que se conecte una CPU");
+    while(socket_cpu_global == -1) { usleep(100000); }
+    sleep(1); // dar tiempo al hilo de la CPU
+
+    log_info(logger_scheduler, "proceso de prueba para testear");
     t_proceso* p = crear_proceso("/scripts/prueba.txt", 1, logger_scheduler);
     pthread_mutex_lock(&mutex_new);
     list_add(cola_new, p);
     pthread_mutex_unlock(&mutex_new);
     pthread_cond_signal(&cond_largo_plazo);
 
-    // Evitamos que muera el main
     while(1) { sleep(10); }
     
     return EXIT_SUCCESS;
@@ -110,7 +109,7 @@ void* hilo_atender_conexiones(void* arg) {
             if (modulo_conectado == MODULO_CPU) {
                 log_info(logger_scheduler, "CPU Conectada");
                 enviar_handshake_ok(socket_cliente);
-                socket_cpu_global = socket_cliente; // Guardamos el socket para mandarle PIDs
+                socket_cpu_global = socket_cliente; 
 
                 int* fd_cliente = malloc(sizeof(int));
                 *fd_cliente = socket_cliente;

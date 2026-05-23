@@ -3,6 +3,10 @@
 #include <stdlib.h>
 #include "main.h"
 
+static uint32_t leer_registro(t_registro_ref registro);
+static void escribir_registro(t_registro_ref registro, uint32_t valor);
+static bool es_syscall(char* nombre);
+
 
 bool execute(t_instruccion* instruccion, t_registros* registros,  int socket_kernel, int pid) {
 

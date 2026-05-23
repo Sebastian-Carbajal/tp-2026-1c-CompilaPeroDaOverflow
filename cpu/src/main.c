@@ -6,10 +6,17 @@
 #include <registros.h>
 #include <contexto.h>
 #include <instrucciones.h>
+#include <ciclo_de_instruccion.h>
 
 t_log* logger;
 t_config* config;
 
+
+int recibir_pid(int socket) {
+    int pid;
+    recibir_datos(socket, &pid, sizeof(int));
+    return pid;
+}
 
 int main(int argc, char* argv[]) {
     

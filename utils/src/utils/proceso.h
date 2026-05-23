@@ -12,7 +12,7 @@ typedef enum{
     SUSP_BLOCK,
     SUSP_READY,
     EXEC,
-    EXIT,
+    ESTADO_EXIT,
 } p_estados;
 
 typedef struct{

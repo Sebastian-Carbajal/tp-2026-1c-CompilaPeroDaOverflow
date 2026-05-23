@@ -2,6 +2,7 @@
 #define MUTEX_SCHEDULER_H
 
 #include <commons/collections/list.h>
+#include <commons/collections/dictionary.h>
 #include <utils/proceso.h>
 
 typedef struct {
@@ -11,7 +12,7 @@ typedef struct {
 } t_mutex;
 
 void mutex_create(char* nombre);
-void mutex_lock(char* nombre);
-void mutex_unlock(char* nombre);
+void mutex_lock(char* nombre, t_proceso* proceso);
+void mutex_unlock(char* nombre, t_proceso* proceso);
 
 #endif

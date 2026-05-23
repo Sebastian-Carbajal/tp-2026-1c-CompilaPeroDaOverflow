@@ -1,5 +1,7 @@
 #include "proceso.h"
 
+int contador_pid = 0;
+
 char* estado_a_string(p_estados estado) {
     switch(estado) {
         case NEW: return "NEW";
@@ -8,7 +10,7 @@ char* estado_a_string(p_estados estado) {
         case BLOCK: return "BLOCK";
         case SUSP_BLOCK: return "SUSP_BLOCK";
         case SUSP_READY: return "SUSP_READY";
-        case EXIT: return "EXIT";
+        case ESTADO_EXIT: return "EXIT";
         default: return "DESCONOCIDO";
     }
     }
@@ -41,7 +43,7 @@ t_proceso* crear_proceso(char* path, int prioridad, t_log* logger_scheduler) {
     proceso->prioridad = prioridad;
     proceso->estadoProceso = NEW;
 
-    log_info(logger_scheduler, "(%d) Se crea el proceso - Estado: New");
+    log_info(logger_scheduler, "(%d) Se crea el proceso - Estado: New", proceso->pid);
     return proceso;
     }
 
