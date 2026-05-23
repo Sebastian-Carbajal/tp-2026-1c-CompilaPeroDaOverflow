@@ -3,6 +3,8 @@
 
 #include "registros.h"
 
+#define MAX_LOG_PARAMS 256
+
 void ciclo_instruccion(
     int socket_kernel,
     int socket_memoria,

@@ -10,103 +10,119 @@ static bool es_syscall(char* nombre);
 
 bool execute(t_instruccion* instruccion, t_registros* registros,  int socket_kernel, int pid) {
 
-    if(strcmp(instruccion->nombre, "NOOP") == 0)
-        return true;
+    switch(instruccion->tipo) {
+    
+        case INST_NOOP:
+            return true;
+            
 
-    if(strcmp(instruccion->nombre, "SET") == 0) {
+        case INST_SET:
 
-        t_registro_ref reg =
-            obtener_registro(
-                registros,
-                instruccion->parametros[0]
-            );
+            t_registro_ref reg =
+                obtener_registro(
+                    registros,
+                    instruccion->parametros[0]
+                );
 
-        uint32_t valor =
-            atoi(instruccion->parametros[1]);
-
-        escribir_registro(reg, valor);
-
-        return true;
-    }
-
-    if(strcmp(instruccion->nombre, "SUM") == 0) {
-
-        t_registro_ref destino =
-            obtener_registro(
-                registros,
-                instruccion->parametros[0]
-            );
-
-        t_registro_ref origen =
-            obtener_registro(
-                registros,
-                instruccion->parametros[1]
-            );
-
-        uint32_t resultado =
-            leer_registro(destino) + leer_registro(origen);
-
-        escribir_registro(destino, resultado);
-
-        return true;
-    }
-
-    if(strcmp(instruccion->nombre, "SUB") == 0) {
-
-        t_registro_ref destino =
-            obtener_registro(
-                registros,
-                instruccion->parametros[0]
-            );
-
-        t_registro_ref origen =
-            obtener_registro(
-                registros,
-                instruccion->parametros[1]
-            );
-
-        uint32_t resultado =
-            leer_registro(destino) - leer_registro(origen);
-
-        escribir_registro(destino, resultado);
-
-        return true;
-    }
-
-    if(strcmp(instruccion->nombre, "JNZ") == 0) {
-
-        t_registro_ref reg =
-            obtener_registro(
-                registros,
-                instruccion->parametros[0]
-            );
-
-        if(leer_registro(reg) != 0) {
-
-            registros->PC =
+            uint32_t valor =
                 atoi(instruccion->parametros[1]);
-        }
 
-        return true;
+            escribir_registro(reg, valor);
+
+            return true;
+
+
+        case INST_SUM:
+
+            t_registro_ref destino =
+                obtener_registro(
+                    registros,
+                    instruccion->parametros[0]
+                );
+
+            t_registro_ref origen =
+                obtener_registro(
+                    registros,
+                    instruccion->parametros[1]
+                );
+
+            uint32_t resultado =
+                leer_registro(destino) + leer_registro(origen);
+
+            escribir_registro(destino, resultado);
+
+            return true;
+
+
+        case INST_SUB:
+
+            t_registro_ref destino =
+                obtener_registro(
+                    registros,
+                    instruccion->parametros[0]
+                );
+
+            t_registro_ref origen =
+                obtener_registro(
+                    registros,
+                    instruccion->parametros[1]
+                );
+
+            uint32_t resultado =
+                leer_registro(destino) - leer_registro(origen);
+
+            escribir_registro(destino, resultado);
+
+            return true;
+
+
+        case INST_JNZ:
+
+            t_registro_ref reg =
+                obtener_registro(
+                    registros,
+                    instruccion->parametros[0]
+                );
+
+            if(leer_registro(reg) != 0) {
+
+                registros->PC =
+                    atoi(instruccion->parametros[1]);
+            }
+
+            return true;
+
+
+        case INST_EXIT:
+
+            log_info(logger, "## PID: %d - EXIT", pid);
+
+            return false;
+
+
+        case INST_SLEEP:
+        case INST_STDIN:
+        case INST_STDOUT:
+        case INST_MUTEX_CREATE:
+        case INST_MUTEX_LOCK:
+        case INST_MUTEX_UNLOCK:
+        case INST_INIT_PROC:
+
+            log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
+
+            return false;
+
+
+        case INST_DESCONOCIDA:
+
+            log_error(logger, "Instruccion desconocida: %s", instruccion->nombre);
+
+            return false;
     }
 
-    if(strcmp(instruccion->nombre, "EXIT") == 0) {
-
-        log_info(logger, "## PID: %d - EXIT", pid);
-
-        return false;
-    }
-
-    if(es_syscall(instruccion->nombre)) {
-
-        log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
-
-        return false;
-    }
-
-    return true;
-
+    return false;
 }
+
 
 static uint32_t leer_registro(t_registro_ref registro) {
 

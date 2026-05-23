@@ -23,7 +23,7 @@ void ciclo_instruccion(int socket_kernel, int socket_memoria, int pid, t_registr
 
         t_instruccion* instruccion = decode(instruccion_raw);
 
-        char parametros[256] = "";
+        char parametros[MAX_LOG_PARAMS] = "";
 
         for(int i = 0; i < instruccion->cantidad_parametros; i++) {
 

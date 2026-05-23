@@ -8,6 +8,7 @@
 #include <instrucciones.h>
 #include <ciclo_de_instruccion.h>
 
+
 t_log* logger;
 t_config* config;
 
