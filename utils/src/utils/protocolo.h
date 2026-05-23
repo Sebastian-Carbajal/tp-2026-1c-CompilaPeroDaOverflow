@@ -28,6 +28,11 @@ typedef enum {
     IO_SLEEP,
     IO_FIN_OPERACION,
     CREAR_PROCESO,
+    HANDSHAKE_SWAP,
+    SWAP_RESERVAR_BLOQUE,
+    SWAP_ESCRIBIR_BLOQUE,
+    SWAP_LEER_BLOQUE,
+    RESPUESTA_OK_SWAP,
 } t_op_code;
 
 typedef struct {

@@ -250,6 +250,10 @@ void* atender_memory_stick(void* arg) {
 void* atender_swap(void* arg) {
     int fd_swap = *(int*)arg;
     free(arg);
+
+    uint32_t swap_tamanio_total;
+    uint32_t swap_tamanio_bloque;
+
     log_info(logger, "Hilo de SWAP iniciado - FD: %d", fd_swap);
 
     while (true) {
@@ -257,6 +261,27 @@ void* atender_swap(void* arg) {
         if (operacion == -1) {
             log_info(logger, "SWAP desconectado - FD: %d", fd_swap);
             break;
+        }
+        switch(operacion){
+            case HANDSHAKE_SWAP: {
+                int size;
+                void* buffer = recibir_buffer(&size, fd_swap);
+
+                int offset = 0;
+                memcpy(&swap_tamanio_total, buffer + offset, sizeof(uint32_t));
+                offset += sizeof(uint32_t);
+                memcpy(&swap_tamanio_bloque, buffer + offset, sizeof(uint32_t));
+
+                free(buffer);
+
+                log_info(logger, "Handshake especial recibido de SWAP");
+                log_info(logger, "## Swap Total: %u -- Swap Bloque: %u", swap_tamanio_total, swap_tamanio_bloque);
+                break;
+            }
+
+            default:
+                log_error(logger, "Operación desconocida de SWAP: %d", operacion);
+                break; 
         }
     }
 
