@@ -50,6 +50,20 @@ int main(int argc, char* argv[]) {
         // enviar_handshake_swap(marca_conexion, handshake_data);
     }
 
+    // Loop de escucha: mantener conexión con Kernel Memory
+    if(marca_conexion != -1) {
+        log_info(swap_logger, "Esperando operaciones de Kernel Memory...");
+        while(1) {
+            t_op_code operacion = recibir_operacion(marca_conexion);
+            if(operacion == (t_op_code)-1) {
+                log_info(swap_logger, "Kernel Memory se desconectó");
+                break;
+            }
+            // Por ahora solo loguear, la lógica real va en checkpoints futuros
+            log_info(swap_logger, "Operación recibida: %d", operacion);
+        }
+    }
+
     config_destroy(swap_config);
     log_destroy(swap_logger);
 

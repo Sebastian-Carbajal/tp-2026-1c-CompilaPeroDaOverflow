@@ -197,6 +197,29 @@ void* atender_scheduler(void* arg) {
                 break;
             }
 
+            case CREAR_PROCESO: {
+                int size;
+                void* buffer = recibir_buffer(&size, fd_scheduler);
+                
+                int offset = 0;
+                int pid;
+                memcpy(&pid, (char*)buffer + offset, sizeof(int));
+                offset += sizeof(int);
+                
+                int path_len;
+                memcpy(&path_len, (char*)buffer + offset, sizeof(int));
+                offset += sizeof(int);
+                
+                char* path = malloc(path_len);
+                memcpy(path, (char*)buffer + offset, path_len);
+                
+                km_crear_proceso(pid, path);
+                
+                free(path);
+                free(buffer);
+                break;
+            }
+
             default:
                 log_error(logger, "Operación desconocida del Scheduler: %d", operacion);
                 break;

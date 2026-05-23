@@ -27,6 +27,7 @@ typedef enum {
     IO_STDOUT,
     IO_SLEEP,
     IO_FIN_OPERACION,
+    CREAR_PROCESO,
 } t_op_code;
 
 typedef struct {
