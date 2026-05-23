@@ -2,6 +2,12 @@
 #include <utils/utils.h>
 #include <utils/conexion.h>
 #include <utils/protocolo.h>
+#include <utils/proceso.h>
+#include <utils/serializacion.h>
+#include <readline/readline.h>
+#include <commons/string.h>
+#include <stdio.h>
+#include <unistd.h>
 
 t_log* io_logger;
 t_config* io_config;
@@ -57,10 +63,22 @@ int main(int argc, char* argv[]) {
         enviar_handshake(punto_conexion_kernel, MODULO_IO);
         log_info(io_logger, "Handshake enviado: %s", argv[2]);
 
+        // Retorno del handshake enviado a memoria
+        enviar_handshake(memory_conection, MODULO_IO);
+        log_info(io_logger, "Handshake enviado a memoria");
+
         int kernel_conectado = 1;
 
         while(kernel_conectado){
             t_op_code codigo_operacion = recibir_operacion(punto_conexion_kernel);
+
+            // Verificar desconexión del Kernel 
+            if (codigo_operacion == (t_op_code)-1) {
+                log_info(io_logger, "El Kernel cerró la conexión. Finalizando ejecución del módulo I/O de forma segura...");
+                kernel_conectado = 0; // Cambia la variable para que termine el while
+                break;                // Rompe el switch/bucle al instante
+            }
+
 
             switch(codigo_operacion){
                 case IO_SLEEP: 
@@ -95,7 +113,7 @@ int main(int argc, char* argv[]) {
 
                     // Deserializar datos del buffer
                     // Extraer inicialmente el tamaño del buffer
-                    memcpy(&direccion_fisica, payload_kernel + offset_kernel, sizeof(int));
+                    memcpy(&tamanio_lectura, payload_kernel + offset_kernel, sizeof(int));
                     offset_kernel += sizeof(int);
 
                     // Extraer dirección donde se almacena el contenido del buffer
@@ -140,7 +158,63 @@ int main(int argc, char* argv[]) {
 
                 case IO_STDOUT:
                 {
+                    // Recibir tamaño y contenido (payload) del paquete
+                    int payload_size;
+                    void* payload_kernel = recibir_buffer(&payload_size, punto_conexion_kernel);
 
+                    // Inicializar variables para almacenar lo enviado por el Kernel
+                    int tamanio_a_imprimir;
+                    uint32_t direccion_fisica;
+                    int offset_kernel = 0;
+
+                    // Deserializar datos del buffer
+                    // Extraer inicialmente el tamaño del buffer
+                    memcpy(&tamanio_a_imprimir, payload_kernel + offset_kernel, sizeof(int));
+                    offset_kernel += sizeof(int);
+
+                    // Extraer dirección donde se almacena el contenido del buffer
+                    memcpy(&direccion_fisica, payload_kernel + offset_kernel, sizeof(uint32_t));
+                    offset_kernel += sizeof(int);
+
+                    log_info(io_logger, "Petición STDOUT: Leer %d bytes y guardar en %d", tamanio_a_imprimir, direccion_fisica);
+
+                    // CREAR PAQUETE A MEMORIA
+                    t_paquete* peticion_lectura = crear_paquete(PETICION_ESCRITURA_A_MEMORIA);
+
+                    // Serializar dirección de memoria de escritura, tamaño y string (texto) 
+                    agregar_a_paquete(peticion_lectura, &direccion_fisica, sizeof(uint32_t));
+                    agregar_a_paquete(peticion_lectura, &tamanio_a_imprimir, sizeof(int));
+
+                    enviar_paquete(peticion_lectura, memory_conection);
+                    eliminar_paquete(peticion_lectura);
+
+                    // Esperar a que memoria avise el guardado del paquete
+                    t_op_code ok_memoria = recibir_operacion(memory_conection);
+                        if(ok_memoria == RESPUESTA_OK_MEMORIA || ok_memoria == RESPUESTA_TEXTO_MEMORIA) {
+                            if(RESPUESTA_TEXTO_MEMORIA)
+                            {
+                                int tamanio_texto;
+                            void* texto_memoria = recibir_buffer(&tamanio_texto, memory_conection);
+                            char* texto = malloc(tamanio_texto + 1);
+                            memcpy(texto, texto_memoria, tamanio_texto);
+                            texto[tamanio_texto] = '\0';
+
+                            log_info(io_logger, "SALIDA STDOUT: %s", texto);
+
+                            free(texto);
+                            free(texto_memoria);
+                            } else {
+                                log_info(io_logger, "MOCK: Salida simulada STDOUT recibida.");
+                            }
+
+                        }
+
+                    t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION); 
+                    enviar_paquete(paquete_ok, punto_conexion_kernel);
+
+                    eliminar_paquete(paquete_ok);
+                    free(payload_kernel);
+                    break;
                 }
                 default: 
                     log_warning(io_logger, "Operación desconocida recibida del Kernel.");

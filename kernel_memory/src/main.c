@@ -137,7 +137,7 @@ void* atender_cpu(void* arg) {
                 break;
             }
 
-            case LEER_MEMORIA: {
+            case PETICION_LECTURA_A_MEMORIA: {
                 int size;
                 void* buffer = recibir_buffer(&size, fd_cpu);
                 free(buffer);
@@ -179,7 +179,7 @@ void* atender_scheduler(void* arg) {
         }
 
         switch (operacion) {
-            case LEER_MEMORIA: {
+            case PETICION_LECTURA_A_MEMORIA: {
                 int size;
                 void* buffer = recibir_buffer(&size, fd_scheduler);
                 free(buffer);

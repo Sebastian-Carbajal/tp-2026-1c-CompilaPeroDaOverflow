@@ -20,8 +20,10 @@ typedef enum {
     PETICION_INSTRUCCION,
     RESPUESTA_INSTRUCCION,
     IO_STDIN,
+    PETICION_LECTURA_A_MEMORIA,    // PARA STDOUT
     PETICION_ESCRITURA_A_MEMORIA, // PARA STDIN
-    RESPUESTA_OK_MEMORIA,         // PARA STDIN
+    RESPUESTA_OK_MEMORIA,         // PARA STDIN (y STDOUT)
+    RESPUESTA_TEXTO_MEMORIA,      
     IO_STDOUT,
     IO_SLEEP,
     IO_FIN_OPERACION,
@@ -59,7 +61,7 @@ typedef enum {
 typedef struct {
     int pid;
     int id_cpu;
-    t_motivo motivo;
+    t_motivo_resultado_cpu motivo;
     char* path;      // para INIT_PROC
     int prioridad;   // para INIT_PROC
 } t_resultado;
