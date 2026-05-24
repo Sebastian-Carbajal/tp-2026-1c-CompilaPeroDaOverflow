@@ -49,8 +49,8 @@ int main(int argc, char* argv[]) {
 
     signal(SIGPIPE, SIG_IGN); //para que funque el poder conectar múltiples cpu
 
-    logger_scheduler = iniciar_logger("kernel_scheduler.log", "SCHEDULER", "INFO");
-    config_scheduler = crear_config("kernel_scheduler.config");
+    logger_scheduler = iniciar_logger("kernel_scheduler/kernel_scheduler.log", "SCHEDULER", "INFO");
+    config_scheduler = crear_config(argv[1]);
 
     char* ip_memoria = config_get_string_value(config_scheduler, "IP_MEMORIA");
     char* puerto_memoria = config_get_string_value(config_scheduler, "PUERTO_MEMORIA");
@@ -85,7 +85,7 @@ int main(int argc, char* argv[]) {
     sleep(1); // dar tiempo al hilo de la CPU
 
     log_info(logger_scheduler, "proceso de prueba para testear");
-    t_proceso* p = crear_proceso("/scripts/prueba.txt", 1, logger_scheduler);
+    t_proceso* p = crear_proceso(argv[2], 1, logger_scheduler);
     pthread_mutex_lock(&mutex_new);
     list_add(cola_new, p);
     pthread_mutex_unlock(&mutex_new);

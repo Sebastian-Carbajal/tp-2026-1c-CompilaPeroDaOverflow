@@ -43,7 +43,7 @@ t_proceso* crear_proceso(char* path, int prioridad, t_log* logger_scheduler) {
     proceso->prioridad = prioridad;
     proceso->estadoProceso = NEW;
 
-    log_info(logger_scheduler, "(%d) Se crea el proceso - Estado: New", proceso->pid);
+    log_info(logger_scheduler, "(%d) Se crea el proceso - Estado: NEW", proceso->pid);
     return proceso;
     }
 

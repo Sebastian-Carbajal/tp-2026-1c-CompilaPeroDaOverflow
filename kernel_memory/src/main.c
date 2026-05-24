@@ -51,7 +51,7 @@ t_proceso_memoria* buscar_proceso(int pid) {
 
 t_list* cargar_instrucciones(char* path_relativo) {
     char path_completo[512];
-    snprintf(path_completo, sizeof(path_completo), "%s/%s", scripts_basepath, path_relativo);
+ 
 
     FILE* archivo = fopen(path_completo, "r");
     if (archivo == NULL) {
