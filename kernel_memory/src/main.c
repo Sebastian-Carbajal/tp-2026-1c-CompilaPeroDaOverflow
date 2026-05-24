@@ -358,6 +358,17 @@ void* esperar_conexiones(void* arg) {
                 free(fd_para_hilo);
                 break;
 
+            case MODULO_IO:
+                log_info(logger, "## IO Conectada");
+                enviar_handshake_ok(socket_cliente);
+
+                int* fd_io = malloc(sizeof(int));
+                *fd_io = socket_cliente;
+                pthread_create(&hilo, NULL, atender_cpu, fd_io); // mismas operaciones
+                pthread_detach(hilo);
+                free(fd_para_hilo);
+                break;
+
             default:
                 log_error(logger, "Handshake desconocido, cerrando conexión");
                 close(socket_cliente);
