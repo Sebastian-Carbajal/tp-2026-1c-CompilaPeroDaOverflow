@@ -1,6 +1,10 @@
 #ifndef UTILS_PROCESO_H_
 #define UTILS_PROCESO_H_
 
+#include <commons/log.h>
+#include <utils/utils.h>
+
+
 typedef enum{
     NEW,
     READY,
@@ -8,11 +12,22 @@ typedef enum{
     SUSP_BLOCK,
     SUSP_READY,
     EXEC,
-    EXIT,
+    ESTADO_EXIT,
 } p_estados;
 
 typedef struct{
     p_estados estadoProceso;
     int prioridad;
     int pid;
-}   t_proceso
+    char *path;
+}   t_proceso;
+
+extern int contador_pid;
+
+char* estado_a_string(p_estados estado);
+void  cambiar_estado(t_proceso* proceso, p_estados nuevo_estado, t_log* logger_scheduler);
+int   buscar_posicion(t_list* cola, int pid);
+t_proceso* crear_proceso(char* path, int prioridad, t_log* logger_scheduler);
+int generar_pid_unico();
+
+#endif

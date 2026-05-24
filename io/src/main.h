@@ -20,4 +20,7 @@ extern char* ip;
 extern char* puerto;
 extern char* nivel_log;
 
+extern char* ip_memory;
+extern char* port_memory;
+
 #endif

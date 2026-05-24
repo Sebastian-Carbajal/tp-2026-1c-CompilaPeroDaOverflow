@@ -12,9 +12,15 @@
 #include <netdb.h>
 #include <commons/log.h>
 #include <commons/config.h>
+#include <commons/bitarray.h>
+#include <math.h>
 
 extern t_log* swap_logger;
 extern t_config* swap_config;
+
+extern t_bitarray* bitmap_swap;
+extern void* puntero_memoria_bitmap;
+extern uint32_t cantidad_bloques_swap;
 
 typedef struct {
     uint32_t tamanio_total; // SWAP_FILE
@@ -23,5 +29,6 @@ typedef struct {
 
 void preparar_espacio_swap(char* path, uint32_t tamanio, t_log* logger);
 void enviar_handshake_swap(int punto_conexion, t_handshake_swap datos);
+void inicializar_bitmap_swap(uint32_t tamanio_total, uint32_t tamanio_bloque);
 
 #endif

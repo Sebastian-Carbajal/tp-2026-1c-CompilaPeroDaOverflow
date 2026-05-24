@@ -2,10 +2,22 @@
 #include <utils/conexion.h>
 #include <utils/protocolo.h>
 #include "main.h"
+#include <stdio.h>
+#include <registros.h>
+#include <contexto.h>
+#include <instrucciones.h>
+#include <ciclo_de_instruccion.h>
+
 
 t_log* logger;
 t_config* config;
 
+
+int recibir_pid(int socket) {
+    int pid;
+    recibir_datos(socket, &pid, sizeof(int));
+    return pid;
+}
 
 int main(int argc, char* argv[]) {
     
@@ -50,6 +62,19 @@ int main(int argc, char* argv[]) {
 
     log_info(logger, "CPU %s conectada correctamente", id_cpu);
 
+    
+    t_registros registros;
+
+    inicializar_registros(&registros);
+
+    int pid = recibir_pid(conexion_kernel);
+
+    ciclo_instruccion(
+        conexion_kernel,
+        conexion_kernel_memoria,
+        pid,
+        &registros
+    );
 
     config_destroy(config);
 

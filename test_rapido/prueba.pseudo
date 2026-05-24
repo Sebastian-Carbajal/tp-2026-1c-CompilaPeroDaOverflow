@@ -1,0 +1,6 @@
+cat << 'EOF' > prueba.pseudo
+SET AX 10
+SET BX 20
+SUM AX BX
+EXIT
+EOF
