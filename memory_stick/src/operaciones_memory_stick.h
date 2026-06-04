@@ -9,5 +9,5 @@
 void *atender_cliente(void *args);
 //Despues voy a agregar lo de lectura y escritura aca
 
-
+void *atender_kernel_memory(void *arg);
 #endif

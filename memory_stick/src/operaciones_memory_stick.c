@@ -27,3 +27,47 @@ void *atender_cliente(void *args) {
     close(socket);
     return NULL;
 }
+
+void* atender_kernel_memory(void* arg) {
+    int socket_kernel_memory = *(int*)arg;
+    free(arg);
+
+    while (1) {
+        t_op_code operacion = recibir_operacion(socket_kernel_memory);
+        if (operacion == -1) {
+            log_error(logger_memory_stick, "##Desconexión del Kernel Memory");
+            break;
+        }
+        switch (operacion) {
+            
+            case STICK_CREAR_ARCHIVO: {
+                //TO DO
+               
+                
+                break;
+            }
+
+            case STICK_LEER_BLOQUE: {
+                // TO DO
+                
+                break;
+            }
+
+            case STICK_ESCRIBIR_BLOQUE: {
+                // TO DO
+                
+               
+                break;
+            }
+
+            default:
+                log_warning(logger_memory_stick, "Operación desconocida recibida: %d", operacion);
+                break;
+        }
+    
+
+    }
+    
+    close(socket_kernel_memory);
+    return NULL;
+}

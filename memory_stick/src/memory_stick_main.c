@@ -54,6 +54,13 @@ int main(int argc, char* argv[]) {
     return EXIT_FAILURE;
 }
       log_info(logger_memory_stick, "## Conectado a Kernel Memory");
+      int *fd_kernel_memory = malloc(sizeof(int));
+        *fd_kernel_memory= conexion_kernel_memory;
+        
+        pthread_t hilo_kernel_memory;
+        pthread_create(&hilo_kernel_memory, NULL, atender_kernel_memory, fd_kernel_memory);
+        pthread_detach(hilo_kernel_memory);
+      
     }
 
 
