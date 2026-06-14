@@ -7,6 +7,9 @@
   t_config* config_memory_stick; 
   t_log* logger_memory_stick;
 
+void *memoria = NULL;
+int tamanio_stick = 0;
+
 int main(int argc, char* argv[]) {
   
 
@@ -22,9 +25,9 @@ int main(int argc, char* argv[]) {
 
   char* ip_kernel_memory = config_get_string_value(config_memory_stick, "IP_KERNEL_MEMORY");
   char* puerto_kernel_memory = config_get_string_value(config_memory_stick, "PUERTO_KERNEL_MEMORY");
-  int tamanio = atoi(argv[2]);
+  tamanio_stick = atoi(argv[2]);
   int memory_delay = config_get_int_value(config_memory_stick, "MEMORY_DELAY");
-  void *memoria = malloc(tamanio);
+  memoria = malloc(tamanio_stick);
    if (memoria == NULL) {
         log_error(logger_memory_stick, "## Error al reservar memoria");
         log_destroy(logger_memory_stick);
@@ -54,6 +57,13 @@ int main(int argc, char* argv[]) {
     return EXIT_FAILURE;
 }
       log_info(logger_memory_stick, "## Conectado a Kernel Memory");
+      int *fd_kernel_memory = malloc(sizeof(int));
+        *fd_kernel_memory= conexion_kernel_memory;
+        
+        pthread_t hilo_kernel_memory;
+        pthread_create(&hilo_kernel_memory, NULL, atender_kernel_memory, fd_kernel_memory);
+        pthread_detach(hilo_kernel_memory);
+      
     }
 
 

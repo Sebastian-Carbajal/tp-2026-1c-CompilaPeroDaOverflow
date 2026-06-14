@@ -15,5 +15,8 @@ extern t_log* logger_memory_stick;
 extern t_config* config_memory_stick;
 extern char* ip_kernel_memory;
 extern char* puerto_kernel_memory;
+extern void *memoria;
+extern int tamanio_stick;
+extern int memory_delay;
 
 #endif

@@ -33,6 +33,10 @@ typedef enum {
     SWAP_ESCRIBIR_BLOQUE,
     SWAP_LEER_BLOQUE,
     RESPUESTA_OK_SWAP,
+    STICK_LEER_BLOQUE,
+    STICK_ESCRIBIR_BLOQUE,
+    RESPUESTA_OK_STICK,
+    RESPUESTA_ERROR_STICK,
 } t_op_code;
 
 typedef struct {
