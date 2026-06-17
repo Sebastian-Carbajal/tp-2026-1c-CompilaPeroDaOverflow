@@ -67,14 +67,20 @@ int main(int argc, char* argv[]) {
 
     inicializar_registros(&registros);
 
-    int pid = recibir_pid(conexion_kernel);
+    while(1){
 
-    ciclo_instruccion(
-        conexion_kernel,
-        conexion_kernel_memoria,
-        pid,
-        &registros
-    );
+        int pid = recibir_pid(conexion_kernel);
+
+        t_contexto_ejecucion contexto =
+            solicitar_contexto( conexion_kernel_memoria, pid);
+
+        ciclo_instruccion(
+            conexion_kernel,
+            conexion_kernel_memoria,
+            pid,
+            &contexto.registros
+        );
+}
 
     config_destroy(config);
 
