@@ -2,6 +2,9 @@
 #define SWAP_H_
 
 #define _POSIX_C_SOURCE 200112L
+#include <sys/mman.h> // Para mmap, PROT_READ, PROT_WRITE, MAP_SHARED
+#include <fcntl.h>    // Para open, O_RDWR, O_CREAT
+#include <unistd.h> 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +24,8 @@ extern t_config* swap_config;
 extern t_bitarray* bitmap_swap;
 extern void* puntero_memoria_bitmap;
 extern uint32_t cantidad_bloques_swap;
+
+extern void* espacio_memoria_swap;
 
 typedef struct {
     uint32_t tamanio_total; // SWAP_FILE
