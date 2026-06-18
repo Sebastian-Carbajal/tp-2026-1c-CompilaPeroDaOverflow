@@ -20,6 +20,9 @@ t_list *cola_new   = NULL;
 t_list *cola_ready = NULL;
 t_list *cola_exec  = NULL;
 t_list *cola_block = NULL;
+t_list *colas_multinivel = NULL;
+
+char* algoritmo_global = NULL;
 
 t_dictionary* diccionario_mutex = NULL;
 t_dictionary* diccionario_io = NULL;
@@ -36,6 +39,42 @@ int socket_cpu_global = -1;
 int socket_memoria_global = -1;
 
 void* hilo_atender_conexiones(void* arg);
+
+void inicializar_planificadores(void) {
+    algoritmo_global = config_get_string_value(config_scheduler, "PLANIFICATION_ALGORITHM");
+
+    if (strcmp(algoritmo_global, "CMN") == 0) {
+        colas_multinivel = list_create();
+    
+        char** algoritmos_config = config_get_array_value(config_scheduler, "QUEUES_ALGORITHMS");
+
+        int i = 0;
+        while (algoritmos_config[i] != NULL) {
+            t_cola_multinivel* nueva_cola = malloc(sizeof(t_cola_multinivel));
+            
+            nueva_cola->nivel_prioridad = i; 
+            nueva_cola->algoritmo = string_duplicate(algoritmos_config[i]);
+            nueva_cola->procesos_ready = list_create(); 
+            pthread_mutex_init(&(nueva_cola->mutex_cola), NULL);
+            
+            list_add(colas_multinivel, nueva_cola);
+            i++;
+        }
+
+        log_info(logger_scheduler, "Planificador CMN inicializado con %d niveles de prioridad", i);
+     } else {
+        log_info(logger_scheduler, "Planificador inicializado en modo %s (Usando cola_ready única)", algoritmo_global);
+    
+     }
+
+    pthread_t hilo_largo_plazo, hilo_corto_plazo;
+    pthread_create(&hilo_largo_plazo,  NULL, planificador_largo_plazo, NULL);
+    pthread_create(&hilo_corto_plazo,  NULL, planificador_corto_plazo, NULL); 
+
+    pthread_detach(hilo_largo_plazo);
+    pthread_detach(hilo_corto_plazo);
+}
+
 
 int main(int argc, char* argv[]) {
 
@@ -65,9 +104,7 @@ int main(int argc, char* argv[]) {
         enviar_handshake(socket_memoria, MODULO_KERNEL_SCHEDULER);
     }
 
-    pthread_t hilo_largo_plazo, hilo_corto_plazo;
-    pthread_create(&hilo_largo_plazo,  NULL, planificador_largo_plazo, NULL);
-    pthread_create(&hilo_corto_plazo,  NULL, planificador_corto_plazo, NULL); 
+    inicializar_planificadores();
 
 
     int socket_servidor = crear_servidor(puerto_escucha, logger_scheduler);

@@ -16,23 +16,43 @@ void* timer_quantum(void* arg) {
     int pos = buscar_posicion(cola_exec, proceso_en_exec->pid);
     if(pos != -1) {
         log_info(logger_scheduler, "Enviando interrupción por fin de quantum al proceso %d", proceso_en_exec->pid);
-        
+        // HAY QUE INTERRUMPIR LA CPU, ACA SOLO HACE UN LOG
     }
     pthread_mutex_unlock(&mutex_exec);
 
     return NULL;
 }
 
+bool hay_procesos_en_ready() {
+    if (strcmp(algoritmo_global, "CMN") == 0) {
+        for (int i = 0; i < list_size(colas_multinivel); i++) {
+            t_cola_multinivel* cola = list_get(colas_multinivel, i);
+            if (!list_is_empty(cola->procesos_ready)) {
+                return true;
+            }
+        }
+        return false;
+    } else {
+        return !list_is_empty(cola_ready);
+    }
+}
+
 void* planificador_corto_plazo(void* arg) {
-    char* algoritmo_planificacion = config_get_string_value(config_scheduler, "PLANIFICATION_ALGORITHM");
 
     while (1) {
         pthread_mutex_lock(&mutex_ready);
-        while(list_is_empty(cola_ready) || !list_is_empty(cola_exec)) {
+
+        //POR AHORA SOLO ESTA HECHO PARA QUE SE CONECTE UNA SOLA CPU A LA VEZ
+        // HAY QUE AGRANDARLO
+
+        //CREO QUE HAY QUE TENER LISTA DE CPUS, E IDENTIFICAR CUALES ESTAN LIBRES
+
+        while(!hay_procesos_en_ready() || !list_is_empty(cola_exec)) {
             pthread_cond_wait(&cond_corto_plazo, &mutex_ready);
         }
 
-        t_proceso* proceso = sacar_proceso_por_algoritmo(cola_ready, algoritmo_planificacion);
+        char* algoritmo_a_usar = NULL;
+        t_proceso* proceso = sacar_proceso_por_algoritmo(cola_ready, &algoritmo_a_usar);
         pthread_mutex_unlock(&mutex_ready);
 
         if(proceso != NULL) {
@@ -49,7 +69,7 @@ void* planificador_corto_plazo(void* arg) {
             
             pthread_mutex_unlock(&mutex_exec);
 
-            if(strcmp(algoritmo_planificacion, "RR") == 0) {
+           if(algoritmo_a_usar != NULL && strcmp(algoritmo_a_usar, "RR") == 0) {
                 pthread_t hilo_timer;
                 pthread_create(&hilo_timer, NULL, timer_quantum, proceso);
                 pthread_detach(hilo_timer);
@@ -59,10 +79,23 @@ void* planificador_corto_plazo(void* arg) {
     return NULL;
 }
 
-t_proceso *sacar_proceso_por_algoritmo(t_list* lista, char* algoritmo) {
-    if (strcmp(algoritmo, "FIFO") == 0 || strcmp(algoritmo, "RR") == 0) {
+t_proceso *sacar_proceso_por_algoritmo(t_list* lista, char** algoritmo_ejecucion) {
+    if (strcmp(algoritmo_global, "FIFO") == 0 || strcmp(algoritmo_global, "RR") == 0) {
+        *algoritmo_ejecucion = algoritmo_global;
         return list_remove(lista, 0); // saca el primer proceso
-    } else if (strcmp(algoritmo, "CMN") == 0) {
+
+    } else if (strcmp(algoritmo_global, "CMN") == 0) {
+        for (int i = 0; i < list_size(colas_multinivel); i++) {
+            t_cola_multinivel* cola_actual = list_get(colas_multinivel, i);
+            
+            if (!list_is_empty(cola_actual->procesos_ready)) {
+
+                // le aviso al corto plazo qué algoritmo usa esta cola en particular
+                *algoritmo_ejecucion = cola_actual->algoritmo; 
+                return list_remove(cola_actual->procesos_ready, 0);
+            }
+        }
     }
     return NULL; 
 }
+

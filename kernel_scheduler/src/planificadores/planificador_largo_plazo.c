@@ -37,11 +37,33 @@ void* planificador_largo_plazo(void* arg) {
         pthread_mutex_lock(&mutex_ready);
 
         cambiar_estado(proceso, READY, logger_scheduler);
-        list_add(cola_ready, proceso);
 
+        if (strcmp(algoritmo_global, "CMN") == 0) {
+            bool asignado = false;
+            
+            for (int i = 0; i < list_size(colas_multinivel); i++) {
+                t_cola_multinivel* cola = list_get(colas_multinivel, i);
+                
+                if (cola->nivel_prioridad == proceso->prioridad) {
+                    list_add(cola->procesos_ready, proceso);
+                    asignado = true;
+                    break; 
+                }
+            }
+
+            if (!asignado) {
+                log_error(logger_scheduler, "No existe cola para la prioridad %d del PID %d. Mandando a mayor prioridad.", proceso->prioridad, proceso->pid);
+                t_cola_multinivel* cola_default = list_get(colas_multinivel, 0);
+                list_add(cola_default->procesos_ready, proceso);
+            }
+        } else {
+
+        list_add(cola_ready, proceso);
+    }
         pthread_mutex_unlock(&mutex_ready);
 
         pthread_cond_signal(&cond_corto_plazo);
 
     }
+    return NULL;
 }

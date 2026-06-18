@@ -26,6 +26,8 @@ extern pthread_mutex_t mutex_block;
 extern pthread_cond_t  cond_largo_plazo;
 extern pthread_cond_t  cond_corto_plazo;
 
+extern char* algoritmo_global;
+
 extern t_log* logger_scheduler;
 extern t_config* config_scheduler;
 
@@ -34,5 +36,15 @@ extern int socket_memoria_global;
 
 extern t_dictionary* diccionario_mutex;
 extern t_dictionary* diccionario_io;
+
+typedef struct {
+    int nivel_prioridad;
+    char* algoritmo;
+    t_list* procesos_ready;
+    pthread_mutex_t mutex_cola;
+} t_cola_multinivel;
+
+extern t_list* colas_multinivel;
+void inicializar_planificadores(void);
 
 #endif
