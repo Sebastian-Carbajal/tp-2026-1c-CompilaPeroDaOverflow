@@ -7,6 +7,7 @@
 #include <contexto.h>
 #include <instrucciones.h>
 #include <ciclo_de_instruccion.h>
+#include <check_interrupt.h>
 
 
 t_log* logger;
@@ -58,6 +59,10 @@ int main(int argc, char* argv[]) {
     enviar_handshake(conexion_kernel, MODULO_CPU);
     enviar_handshake(conexion_kernel_memoria, MODULO_CPU);
     enviar_handshake(conexion_memory_stick, MODULO_CPU);
+
+    pthread_t hilo_interrupt;
+
+    pthread_create(&hilo_interrupt, NULL, atender_interrupt, &conexion_interrupt); //TODO
     
 
     log_info(logger, "CPU %s conectada correctamente", id_cpu);
