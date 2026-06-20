@@ -45,6 +45,9 @@ typedef struct {
 } t_cola_multinivel;
 
 extern t_list* colas_multinivel;
+
+extern t_list* lista_cpus;
+extern pthread_mutex_t mutex_cpus;
 void inicializar_planificadores(void);
 
 #endif

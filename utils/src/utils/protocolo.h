@@ -11,7 +11,8 @@ typedef enum {
     MODULO_CPU,
     MODULO_MEMORY_STICK,
     MODULO_SWAP,
-    MODULO_IO
+    MODULO_IO,
+    HANDSHAKE_INTERRUPT
 } t_tipo_modulo;
 
 typedef enum {
