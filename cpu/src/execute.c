@@ -12,7 +12,7 @@ static bool es_syscall(char* nombre);
 
 
 bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kernel, 
-        int socket_memoria, int socket_memory_stick, int pid, uint32_t tam_max_segmento) {
+        int socket_memoria, int socket_memory_stick, int pid, uint32_t tam_max_segmento, t_list* tabla_segmentos) {
 
     switch(instruccion->tipo) {
     
@@ -98,36 +98,33 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
 
 
         case INST_MOV_IN: {
-            
             t_registro_ref reg_destino = obtener_registro(registros, instruccion->parametros[0]);
             uint32_t dir_logica = atoi(instruccion->parametros[1]);
-            
-            
-            uint32_t desplazamiento = obtener_desplazamiento(dir_logica, tam_max_segmento);
-            if (!validar_acceso_segmento(desplazamiento, sizeof(uint32_t), tam_max_segmento)) {
+    
+            uint32_t dir_fisica = 0;
+            if (traducir_direccion(tabla_segmentos, dir_logica, sizeof(uint32_t), &dir_fisica, tam_max_segmento) == -1) {
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento", pid);
-                return false;  
+                return false;
             }
-            
-            uint32_t dir_fisica = obtener_direccion_fisica(dir_logica, tam_max_segmento);
-            
+    
             t_paquete* paquete = crear_paquete(PETICION_LECTURA_A_MEMORIA);
             agregar_a_paquete(paquete, &pid, sizeof(int));
             agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
             uint32_t tamaño = sizeof(uint32_t);
+
             agregar_a_paquete(paquete, &tamaño, sizeof(uint32_t));
             enviar_paquete(paquete, socket_memoria);
             eliminar_paquete(paquete);
-            
+    
             uint32_t valor = 0;
             recibir_datos(socket_memoria, &valor, sizeof(uint32_t));
-            
+    
             escribir_registro(reg_destino, valor);
-            
+    
             log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %u - Valor: %u", pid, dir_fisica, valor);
-            
+    
             return true;
-        }
+        }   
 
 
         case INST_MOV_OUT: {
@@ -135,15 +132,16 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             uint32_t dir_logica = atoi(instruccion->parametros[0]);
             t_registro_ref reg_origen = obtener_registro(registros, instruccion->parametros[1]);
             
-            uint32_t desplazamiento = obtener_desplazamiento(dir_logica, tam_max_segmento);
+            t_registro_ref reg_origen = obtener_registro(registros, instruccion->parametros[1]);
+    
+            uint32_t dir_fisica = 0;
+            if (traducir_direccion(tabla_segmentos, dir_logica, sizeof(uint32_t), &dir_fisica, tam_max_segmento) == -1) {
 
-            if (!validar_acceso_segmento(desplazamiento, sizeof(uint32_t), tam_max_segmento)) {
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento", pid);
-                return false; 
-            }
-            
 
-            uint32_t dir_fisica = obtener_direccion_fisica(dir_logica, tam_max_segmento);
+                return false;
+            }
+
             uint32_t valor = leer_registro(reg_origen);
             
             t_paquete* paquete = crear_paquete(PETICION_ESCRITURA_A_MEMORIA);
@@ -161,47 +159,45 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
         }
 
         case INST_COPY_MEM: {
-            
             uint32_t dir_logica_origen = atoi(instruccion->parametros[0]);
             uint32_t dir_logica_destino = atoi(instruccion->parametros[1]);
             uint32_t tamaño = atoi(instruccion->parametros[2]);
-            
-            uint32_t desplazamiento_origen = obtener_desplazamiento(dir_logica_origen, tam_max_segmento);
-            uint32_t desplazamiento_destino = obtener_desplazamiento(dir_logica_destino, tam_max_segmento);
-            
-            if (!validar_acceso_segmento(desplazamiento_origen, tamaño, tam_max_segmento) ||
-                !validar_acceso_segmento(desplazamiento_destino, tamaño, tam_max_segmento)) {
-                log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento", pid);
-                return false;  
+    
+            uint32_t dir_fisica_origen = 0;
+            uint32_t dir_fisica_destino = 0;
+    
+            if (traducir_direccion(tabla_segmentos, dir_logica_origen, tamaño, &dir_fisica_origen, tam_max_segmento) == -1) {
+                log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento (origen)", pid);
+                return false;
             }
-            
-            uint32_t dir_fisica_origen = obtener_direccion_fisica(dir_logica_origen, tam_max_segmento);
-            uint32_t dir_fisica_destino = obtener_direccion_fisica(dir_logica_destino, tam_max_segmento);
-            
+    
+            if (traducir_direccion(tabla_segmentos, dir_logica_destino, tamaño, &dir_fisica_destino, tam_max_segmento) == -1) {
+                log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento (destino)", pid);
+                return false;
+            }
+    
             t_paquete* paquete_lectura = crear_paquete(PETICION_LECTURA_A_MEMORIA);
             agregar_a_paquete(paquete_lectura, &pid, sizeof(int));
             agregar_a_paquete(paquete_lectura, &dir_fisica_origen, sizeof(uint32_t));
             agregar_a_paquete(paquete_lectura, &tamaño, sizeof(uint32_t));
             enviar_paquete(paquete_lectura, socket_memoria);
             eliminar_paquete(paquete_lectura);
-            
-            
+    
             void* buffer = malloc(tamaño);
             recibir_datos(socket_memoria, buffer, tamaño);
-            
-
+    
             t_paquete* paquete_escritura = crear_paquete(PETICION_ESCRITURA_A_MEMORIA);
             agregar_a_paquete(paquete_escritura, &pid, sizeof(int));
             agregar_a_paquete(paquete_escritura, &dir_fisica_destino, sizeof(uint32_t));
+
             agregar_a_paquete(paquete_escritura, &tamaño, sizeof(uint32_t));
             agregar_a_paquete(paquete_escritura, buffer, tamaño);
             enviar_paquete(paquete_escritura, socket_memoria);
             eliminar_paquete(paquete_escritura);
-            
+    
             log_info(logger, "PID: %d - COPY_MEM: origen=%u, destino=%u, tamaño=%u", pid, dir_fisica_origen, dir_fisica_destino, tamaño);
-            
+    
             free(buffer);
-
             return true;
         }
 
