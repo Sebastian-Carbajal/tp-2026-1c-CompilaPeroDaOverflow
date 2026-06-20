@@ -16,9 +16,9 @@ typedef struct {
     t_estado_cpu estado;
 } t_cpu_scheduler;
 
-t_cpu* crear_cpu(int id, int socket);
-t_cpu* buscar_cpu_por_id(int id);
-t_cpu* buscar_cpu_libre(void);
+t_cpu_scheduler* crear_cpu(int id, int socket);
+t_cpu_scheduler* buscar_cpu_por_id(int id);
+t_cpu_scheduler* buscar_cpu_libre(void);
 bool hay_cpu_libre(void);
 void liberar_cpu(int id_cpu);
 

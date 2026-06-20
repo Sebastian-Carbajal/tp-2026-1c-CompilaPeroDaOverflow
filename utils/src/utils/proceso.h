@@ -23,12 +23,6 @@ typedef struct{
     char *path;
 }   t_proceso;
 
-typedef struct {
-    int nivel_prioridad;
-    char* algoritmo;
-    t_list* procesos_ready;
-    pthread_mutex_t mutex_cola;
-} t_cola_multinivel;
 
 extern int contador_pid;
 

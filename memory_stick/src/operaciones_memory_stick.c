@@ -1,43 +1,9 @@
 #include "operaciones_memory_stick.h"
 #include <pthread.h>
 #include <unistd.h>
+#include <utils/serializacion.h>
 
 pthread_mutex_t mutex_memoria_fisica = PTHREAD_MUTEX_INITIALIZER;
-
-void *atender_cliente(void *args) {
-    int socket = *((int *)args);
-
-    free(args);
-    t_tipo_modulo tipo = recibir_handshake(socket);
- 
-
-    if(tipo != MODULO_CPU){
-        log_error(logger_memory_stick, "## Modulo no esperado: %d", tipo);
-        close(socket);
-        return NULL;
-    }
-
-   enviar_handshake_ok(socket);
-
-    int id_cpu;
-    recibir_datos(socket, &id_cpu, sizeof(int));
-    log_info(logger_memory_stick, "## CPU %d Conectada", id_cpu);
-
-    procesar_peticiones(socket, MODULO_CPU);
-
-    close(socket);
-    return NULL;
-}
-
-void* atender_kernel_memory(void* arg) {
-    int socket_kernel_memory = *(int*)arg;
-    free(arg);
-
-    procesar_peticiones(socket_kernel_memory, MODULO_KERNEL_MEMORY);
-    
-    close(socket_kernel_memory);
-    return NULL;
-}
 
 void procesar_peticiones(int socket_cliente, t_tipo_modulo modulo){
     while (1) {
@@ -127,3 +93,38 @@ void procesar_peticiones(int socket_cliente, t_tipo_modulo modulo){
     }
 
 }
+void *atender_cliente(void *args) {
+    int socket = *((int *)args);
+
+    free(args);
+    t_tipo_modulo tipo = recibir_handshake(socket);
+ 
+
+    if(tipo != MODULO_CPU){
+        log_error(logger_memory_stick, "## Modulo no esperado: %d", tipo);
+        close(socket);
+        return NULL;
+    }
+
+   enviar_handshake_ok(socket);
+
+    int id_cpu;
+    recibir_datos(socket, &id_cpu, sizeof(int));
+    log_info(logger_memory_stick, "## CPU %d Conectada", id_cpu);
+
+    procesar_peticiones(socket, MODULO_CPU);
+
+    close(socket);
+    return NULL;
+}
+
+void* atender_kernel_memory(void* arg) {
+    int socket_kernel_memory = *(int*)arg;
+    free(arg);
+
+    procesar_peticiones(socket_kernel_memory, MODULO_KERNEL_MEMORY);
+    
+    close(socket_kernel_memory);
+    return NULL;
+}
+

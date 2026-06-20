@@ -12,7 +12,7 @@
 #include <string.h>
 #include <stdlib.h>
 
-void ciclo_instruccion(int socket_kernel, int socket_memoria, int socket_memory_stick, int pid, t_registros* registros, uint32_t tam_max_segmento, t_list* tabla_segmentos) {
+void ciclo_instruccion(int socket_kernel, int socket_memoria, int socket_memory_stick, int pid,int id_cpu, t_registros* registros, uint32_t tam_max_segmento, t_list* tabla_segmentos) {
 
     bool continua_ciclo_de_instruccion = true;
 
@@ -37,8 +37,8 @@ void ciclo_instruccion(int socket_kernel, int socket_memoria, int socket_memory_
 
         log_info(logger, "## PID: %d - Ejecutando: %s - %s", pid, instruccion->nombre, parametros);
 
-        continua_ciclo_de_instruccion = execute(instruccion, registros, socket_kernel, 
-                                            socket_memoria, socket_memory_stick, pid, tam_max_segmento, tabla_segmentos);
+       continua_ciclo_de_instruccion = execute(instruccion, registros, socket_kernel, 
+                                            socket_memoria, socket_memory_stick, pid, id_cpu, tam_max_segmento, tabla_segmentos);
 
         if(registros->PC == pc_antiguo){
             registros->PC++;

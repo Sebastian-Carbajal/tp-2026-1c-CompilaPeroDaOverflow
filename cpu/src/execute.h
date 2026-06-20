@@ -13,6 +13,7 @@ bool execute(
     int socket_memoria,
     int socket_memory_stick,
     int pid,
+    int id_cpu,
     uint32_t tam_max_segmento,
     t_list* tabla_segmentos
 );

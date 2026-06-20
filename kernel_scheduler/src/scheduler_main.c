@@ -7,6 +7,7 @@
 #include <pthread.h>
 #include <unistd.h>
 #include <signal.h>
+#include <commons/string.h>
 #include "scheduler_main.h"
 #include "planificadores/planificador_largo_plazo.h"
 #include "planificadores/planificador_corto_plazo.h"
@@ -27,8 +28,6 @@ t_list* lista_cpus = NULL;
 
 char* algoritmo_global = NULL;
 
-char* algoritmo_global = NULL;
-t_list* colas_multinivel = NULL;
 
 t_dictionary* diccionario_mutex = NULL;
 t_dictionary* diccionario_io = NULL;
@@ -157,7 +156,7 @@ void* hilo_atender_conexiones(void* arg) {
                 int id_cpu;
                 recibir_datos(socket_cliente, &id_cpu, sizeof(int));
 
-                t_cpu* cpu = crear_cpu(id_cpu, socket_cliente);
+                t_cpu_scheduler* cpu = crear_cpu(id_cpu, socket_cliente);
                 pthread_mutex_lock(&mutex_cpus);
                 list_add(lista_cpus, cpu);
                 pthread_mutex_unlock(&mutex_cpus);

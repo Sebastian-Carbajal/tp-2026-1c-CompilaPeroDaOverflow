@@ -31,6 +31,7 @@ int main(int argc, char* argv[]) {
 
     char* path_config = argv[1];
     char* id_cpu  = argv[2];
+    int id_cpu_int = atoi(id_cpu);
 
     config = crear_config(path_config);
     char* log_level = config_get_string_value(config, "LOG_LEVEL");
@@ -60,12 +61,16 @@ int main(int argc, char* argv[]) {
     }
 
     enviar_handshake(conexion_kernel, MODULO_CPU);
+    enviar_datos(conexion_kernel, &id_cpu_int, sizeof(int));
+
     enviar_handshake(conexion_kernel_memoria, MODULO_CPU);
     enviar_handshake(conexion_memory_stick, MODULO_CPU);
 
 
     pthread_t hilo_interrupt;
     int conexion_interrupt = crear_conexion(ip_kernel, puerto_kernel, logger);
+    enviar_handshake(conexion_interrupt, HANDSHAKE_INTERRUPT); 
+    enviar_datos(conexion_interrupt, &id_cpu_int, sizeof(int));
     pthread_create(&hilo_interrupt, NULL, atender_interrupt, &conexion_interrupt);
     
 
@@ -88,6 +93,7 @@ int main(int argc, char* argv[]) {
              conexion_kernel_memoria,
              conexion_memory_stick,
              pid,
+             id_cpu_int,
              &contexto.registros,
              tam_max_segmento,
              contexto.tabla_segmentos

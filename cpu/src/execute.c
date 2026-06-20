@@ -10,9 +10,15 @@ static uint32_t leer_registro(t_registro_ref registro);
 static void escribir_registro(t_registro_ref registro, uint32_t valor);
 static bool es_syscall(char* nombre);
 
+static void avisar_al_kernel(int socket_kernel, t_motivo_resultado_cpu motivo, int pid, int id_cpu) {
+    int op = (int) motivo;
+    enviar_datos(socket_kernel, &op, sizeof(int));
+    enviar_datos(socket_kernel, &pid, sizeof(int));
+    enviar_datos(socket_kernel, &id_cpu, sizeof(int));
+}
 
 bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kernel, 
-        int socket_memoria, int socket_memory_stick, int pid, uint32_t tam_max_segmento, t_list* tabla_segmentos) {
+        int socket_memoria, int socket_memory_stick, int pid, int id_cpu, uint32_t tam_max_segmento, t_list* tabla_segmentos) {
 
     switch(instruccion->tipo) {
     
@@ -20,7 +26,7 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             return true;
             
 
-        case INST_SET:
+        case INST_SET:{
 
             t_registro_ref reg =
                 obtener_registro(
@@ -34,9 +40,9 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             escribir_registro(reg, valor);
 
             return true;
+    }
 
-
-        case INST_SUM:
+        case INST_SUM:{
 
             t_registro_ref destino =
                 obtener_registro(
@@ -56,9 +62,9 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             escribir_registro(destino, resultado);
 
             return true;
+        }
 
-
-        case INST_SUB:
+        case INST_SUB:{
 
             t_registro_ref destino =
                 obtener_registro(
@@ -78,9 +84,9 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             escribir_registro(destino, resultado);
 
             return true;
+        }
 
-
-        case INST_JNZ:
+        case INST_JNZ:{
 
             t_registro_ref reg =
                 obtener_registro(
@@ -95,7 +101,7 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             }
 
             return true;
-
+        }
 
         case INST_MOV_IN: {
             t_registro_ref reg_destino = obtener_registro(registros, instruccion->parametros[0]);
@@ -130,8 +136,6 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
         case INST_MOV_OUT: {
             
             uint32_t dir_logica = atoi(instruccion->parametros[0]);
-            t_registro_ref reg_origen = obtener_registro(registros, instruccion->parametros[1]);
-            
             t_registro_ref reg_origen = obtener_registro(registros, instruccion->parametros[1]);
     
             uint32_t dir_fisica = 0;
@@ -202,22 +206,48 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
         }
 
 
-        case INST_EXIT:
+        case INST_EXIT:{
 
             log_info(logger, "## PID: %d - EXIT", pid);
-
+            avisar_al_kernel(socket_kernel, EXIT, pid, id_cpu);
             return false;
 
+            return false;
+        }
 
         case INST_SLEEP:
         case INST_STDIN:
-        case INST_STDOUT:
+        case INST_STDOUT:{
+        log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
+            avisar_al_kernel(socket_kernel, IO_SOLICITADA, pid, id_cpu);
+
+            return false;
+        }
         case INST_MUTEX_CREATE:
         case INST_MUTEX_LOCK:
-        case INST_MUTEX_UNLOCK:
-        case INST_INIT_PROC:
+        case INST_MUTEX_UNLOCK: {
+            log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
+            
+            t_motivo_resultado_cpu motivo_mutex;
+            if (instruccion->tipo == INST_MUTEX_CREATE) motivo_mutex = MUTEX_CREATE;
+            else if (instruccion->tipo == INST_MUTEX_LOCK) motivo_mutex = MUTEX_LOCK;
+            else motivo_mutex = MUTEX_UNLOCK;
+
+            avisar_al_kernel(socket_kernel, motivo_mutex, pid, id_cpu);
+            
+            // Mandamos el string del parámetro (el nombre del mutex)
+            int len_param = strlen(instruccion->parametros[0]) + 1;
+            enviar_datos(socket_kernel, &len_param, sizeof(int));
+            enviar_datos(socket_kernel, instruccion->parametros[0], len_param);
+            
+            return false;
+        
+        }
+        case INST_INIT_PROC:{
 
             log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
+            avisar_al_kernel(socket_kernel, INIT_PROC, pid, id_cpu);
+            return false;
 
             return false;
 
@@ -231,7 +261,7 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
 
     return false;
 }
-
+        }
 
 static uint32_t leer_registro(t_registro_ref registro) {
 

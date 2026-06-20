@@ -7,6 +7,18 @@
 #include <pthread.h>
 #include <string.h>
 
+
+t_proceso* sacar_de_exec(int pid) {
+    pthread_mutex_lock(&mutex_exec);
+    int pos = buscar_posicion(cola_exec, pid);
+    t_proceso* proceso = (pos != -1) ? list_remove(cola_exec, pos) : NULL;
+    pthread_mutex_unlock(&mutex_exec);
+    if (proceso == NULL) {
+        log_error(logger_scheduler, "Proceso %d no encontrado en EXEC", pid);
+    }
+    return proceso;
+}
+
 t_resultado recibir_resultado_cpu(int socket) {
     t_resultado resultado;
     memset(&resultado, 0, sizeof(t_resultado));
@@ -16,6 +28,19 @@ t_resultado recibir_resultado_cpu(int socket) {
         return resultado;
     }
     resultado.motivo = (t_motivo_resultado_cpu)op;
+    recibir_datos(socket, &resultado.pid, sizeof(int));
+    recibir_datos(socket, &resultado.id_cpu, sizeof(int));
+
+    if (resultado.motivo == INIT_PROC) {
+        recibir_datos(socket, &resultado.prioridad, sizeof(int));
+        
+        // Para strings, primero se suele mandar el tamaño y luego el string
+        int size_path;
+        recibir_datos(socket, &size_path, sizeof(int));
+        resultado.path = malloc(size_path);
+        recibir_datos(socket, resultado.path, size_path);
+    }
+
     return resultado;
 }
 
@@ -66,6 +91,9 @@ void* atender_conexion_cpu(void* arg) {
             }
 
             case FIN_QUANTUM: { 
+                t_proceso* proceso = sacar_de_exec(resultado.pid);
+                if (proceso == NULL) break;
+
                 log_info(logger_scheduler, "## (%d) - Desalojado por fin de quantum", proceso->pid);
 
                 cambiar_estado(proceso, READY, logger_scheduler);
@@ -100,12 +128,15 @@ void* atender_conexion_cpu(void* arg) {
             }
 
             case IO_SOLICITADA: {
-                // ACA SERIA CUANDO UN PROCESO SOLICITA IO
+                t_proceso* proceso = sacar_de_exec(resultado.pid);
+                if (proceso == NULL) break;
+
                 cambiar_estado(proceso, BLOCK, logger_scheduler);
                 
                 pthread_mutex_lock(&mutex_block);
                 list_add(cola_block, proceso);
                 pthread_mutex_unlock(&mutex_block);
+                liberar_cpu(resultado.id_cpu);
                 t_list* keys = dictionary_keys(diccionario_io);
                 if(!list_is_empty(keys)) {
                     int socket_io = (int)(intptr_t)dictionary_get(diccionario_io, list_get(keys, 0));
@@ -118,8 +149,12 @@ void* atender_conexion_cpu(void* arg) {
             }
 
             case EXIT: { 
+                t_proceso* proceso = sacar_de_exec(resultado.pid);
+                if (proceso == NULL) break;
+                
                 log_info(logger_scheduler, "## (%d) finalizó su ejecución con motivo de EXIT", proceso->pid);
                 cambiar_estado(proceso, ESTADO_EXIT, logger_scheduler);
+                liberar_cpu(resultado.id_cpu);
                 break; 
             }
             default:

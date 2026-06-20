@@ -10,6 +10,7 @@
 
 void *memoria = NULL;
 int tamanio_stick = 0;
+int memory_delay = 0;
 
 int main(int argc, char* argv[]) {
   
@@ -27,7 +28,7 @@ int main(int argc, char* argv[]) {
   char* ip_kernel_memory = config_get_string_value(config_memory_stick, "IP_KERNEL_MEMORY");
   char* puerto_kernel_memory = config_get_string_value(config_memory_stick, "PUERTO_KERNEL_MEMORY");
   tamanio_stick = atoi(argv[2]);
-  int memory_delay = config_get_int_value(config_memory_stick, "MEMORY_DELAY");
+  memory_delay = config_get_int_value(config_memory_stick, "MEMORY_DELAY");
   memoria = malloc(tamanio_stick);
    if (memoria == NULL) {
         log_error(logger_memory_stick, "## Error al reservar memoria");
