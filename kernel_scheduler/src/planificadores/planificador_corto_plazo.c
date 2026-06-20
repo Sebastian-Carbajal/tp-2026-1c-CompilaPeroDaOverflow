@@ -5,7 +5,9 @@
 #include <pthread.h>
 
 void* timer_quantum(void* arg) {
-    t_proceso* proceso_en_exec = (t_proceso*)arg;
+    t_args_timer* args = (t_args_timer*) arg;
+    t_proceso* proceso_en_exec = args->proceso;
+    t_cpu_scheduler* cpu = args->cpu;
     int quantum_ms = config_get_int_value(config_scheduler, "RR_QUANTUM");
     
 
@@ -16,10 +18,11 @@ void* timer_quantum(void* arg) {
     int pos = buscar_posicion(cola_exec, proceso_en_exec->pid);
     if(pos != -1) {
         log_info(logger_scheduler, "Enviando interrupción por fin de quantum al proceso %d", proceso_en_exec->pid);
-        // HAY QUE INTERRUMPIR LA CPU, ACA SOLO HACE UN LOG
+        enviar_datos(cpu->socket_interrupt, &proceso_en_exec->pid, sizeof(int));
     }
     pthread_mutex_unlock(&mutex_exec);
 
+    free(args);
     return NULL;
 }
 

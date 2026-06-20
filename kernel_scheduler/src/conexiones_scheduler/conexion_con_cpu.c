@@ -39,8 +39,6 @@ void* atender_conexion_cpu(void* arg) {
 
         if(resultado.motivo != FIN_QUANTUM) {
             log_info(logger_scheduler, "## (%d) - Solicitó syscall: %s", resultado.pid, motivo_a_string(resultado.motivo));
-        } else {
-           
         }
 
         pthread_mutex_lock(&mutex_exec);
@@ -77,6 +75,7 @@ void* atender_conexion_cpu(void* arg) {
                 pthread_mutex_unlock(&mutex_ready);
 
                 pthread_cond_signal(&cond_corto_plazo);
+                liberar_cpu(resultado.id_cpu);
                 break;
             }
 

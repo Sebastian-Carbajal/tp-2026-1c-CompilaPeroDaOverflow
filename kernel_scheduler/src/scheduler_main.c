@@ -13,6 +13,7 @@
 #include "conexiones_scheduler/conexion_con_cpu.h"
 #include "conexiones_scheduler/conexion_con_io.h"
 #include "mutex_scheduler.h"
+#include "planificadores/cpu_scheduler.h"
 
 t_log* logger_scheduler;
 t_config* config_scheduler;
@@ -21,6 +22,8 @@ t_list *cola_ready = NULL;
 t_list *cola_exec  = NULL;
 t_list *cola_block = NULL;
 t_list *colas_multinivel = NULL;
+t_list* lista_cpus = NULL;
+
 
 char* algoritmo_global = NULL;
 
@@ -33,6 +36,7 @@ pthread_mutex_t mutex_exec  = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_block = PTHREAD_MUTEX_INITIALIZER;
 pthread_cond_t  cond_largo_plazo = PTHREAD_COND_INITIALIZER;
 pthread_cond_t  cond_corto_plazo = PTHREAD_COND_INITIALIZER;
+pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 
 
 int socket_cpu_global = -1;
@@ -82,6 +86,7 @@ int main(int argc, char* argv[]) {
     cola_ready = list_create();
     cola_exec  = list_create();
     cola_block = list_create();
+    lista_cpus = list_create();
 
     diccionario_mutex = dictionary_create();
     diccionario_io = dictionary_create();
@@ -144,16 +149,40 @@ void* hilo_atender_conexiones(void* arg) {
             t_tipo_modulo modulo_conectado = recibir_handshake(socket_cliente);
             
             if (modulo_conectado == MODULO_CPU) {
-                log_info(logger_scheduler, "CPU Conectada");
-                enviar_handshake_ok(socket_cliente);
-                socket_cpu_global = socket_cliente; 
+                 enviar_handshake_ok(socket_cliente);
+
+                int id_cpu;
+                recibir_datos(socket_cliente, &id_cpu, sizeof(int));
+
+                t_cpu* cpu = crear_cpu(id_cpu, socket_cliente);
+                pthread_mutex_lock(&mutex_cpus);
+                list_add(lista_cpus, cpu);
+                pthread_mutex_unlock(&mutex_cpus);
+
+                log_info(logger_scheduler, "## CPU %d Conectada", id_cpu);
+                pthread_cond_signal(&cond_corto_plazo); // por si había procesos esperando cpu
 
                 int* fd_cliente = malloc(sizeof(int));
                 *fd_cliente = socket_cliente;
-
                 pthread_t hilo_cpu;
                 pthread_create(&hilo_cpu, NULL, atender_conexion_cpu, fd_cliente);
-                pthread_detach(hilo_cpu); 
+                pthread_detach(hilo_cpu);
+            }
+            else if (modulo_conectado == HANDSHAKE_INTERRUPT) {
+                 enviar_handshake_ok(socket_cliente);
+
+                 int id_cpu;
+                 recibir_datos(socket_cliente, &id_cpu, sizeof(int));
+
+                 pthread_mutex_lock(&mutex_cpus);
+                 t_cpu_scheduler* cpu = buscar_cpu_por_id(id_cpu);
+                 if (cpu != NULL) {
+                 cpu->socket_interrupt = socket_cliente;
+                 log_info(logger_scheduler, "## Conexión de interrupciones registrada - CPU %d", id_cpu);
+                 } else {
+                 log_error(logger_scheduler, "## Llegó conexión de interrupt de CPU desconocida: %d", id_cpu);
+                 }
+                 pthread_mutex_unlock(&mutex_cpus);
             }
             else if(modulo_conectado == MODULO_IO) {
                 log_info(logger_scheduler, "I/O conectada");
