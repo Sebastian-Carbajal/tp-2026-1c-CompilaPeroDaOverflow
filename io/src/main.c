@@ -76,7 +76,7 @@ int main(int argc, char* argv[]) {
             if (codigo_operacion == (t_op_code)-1) {
                 log_info(io_logger, "El Kernel cerró la conexión. Finalizando ejecución del módulo I/O de forma segura...");
                 kernel_conectado = 0; // Cambia la variable para que termine el while
-                break;                // Rompe el switch/bucle al instante
+                break;                // Rompe el switch al instante
             }
 
 
@@ -140,8 +140,29 @@ int main(int argc, char* argv[]) {
 
                     // Esperar a que memoria avise el guardado del paquete
                     t_op_code ok_memoria = recibir_operacion(memory_conection);
+
+                    // En caso de que la memoria pase por un crasheo
+                        if(ok_memoria == (t_op_code)-1){
+                            log_error(io_logger, "Error: La Memoria se desconectó en plena operación STDIN.");
+                            free(texto_ingresado);
+                            free(texto_resultante);
+                            free(payload_kernel);
+                            break;
+                        }
+
                         if(ok_memoria == RESPUESTA_OK_MEMORIA) {
                             log_info(io_logger, "Memoria confirmó la escritura.");
+
+                            int size_basura;
+                            void* basura = recibir_buffer(&size_basura, memory_conection); 
+                            free(basura);
+                            
+                        } else {
+                            log_error(io_logger, "Error desconocido en memoria. Código recibido: %d", ok_memoria);
+                            free(texto_ingresado);
+                            free(texto_resultante);
+                            free(payload_kernel);
+                            break;
                         }
 
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION); 
@@ -179,7 +200,7 @@ int main(int argc, char* argv[]) {
                     log_info(io_logger, "Petición STDOUT: Leer %d bytes y guardar en %d", tamanio_a_imprimir, direccion_fisica);
 
                     // CREAR PAQUETE A MEMORIA
-                    t_paquete* peticion_lectura = crear_paquete(PETICION_ESCRITURA_A_MEMORIA);
+                    t_paquete* peticion_lectura = crear_paquete(PETICION_LECTURA_A_MEMORIA);
 
                     // Serializar dirección de memoria de escritura, tamaño y string (texto) 
                     agregar_a_paquete(peticion_lectura, &direccion_fisica, sizeof(uint32_t));
@@ -190,10 +211,16 @@ int main(int argc, char* argv[]) {
 
                     // Esperar a que memoria avise el guardado del paquete
                     t_op_code ok_memoria = recibir_operacion(memory_conection);
-                        if(ok_memoria == RESPUESTA_OK_MEMORIA || ok_memoria == RESPUESTA_TEXTO_MEMORIA) {
-                            if(RESPUESTA_TEXTO_MEMORIA)
-                            {
-                                int tamanio_texto;
+
+                    // En caso de que la memoria pase por un crasheo 
+                        if (ok_memoria == (t_op_code)-1) {
+                            log_error(io_logger, "Error: La Memoria se desconectó en plena operación STDOUT.");
+                            free(payload_kernel);
+                            break; 
+                        }
+
+                        if(ok_memoria == RESPUESTA_TEXTO_MEMORIA){
+                            int tamanio_texto;
                             void* texto_memoria = recibir_buffer(&tamanio_texto, memory_conection);
                             char* texto = malloc(tamanio_texto + 1);
                             memcpy(texto, texto_memoria, tamanio_texto);
@@ -203,10 +230,16 @@ int main(int argc, char* argv[]) {
 
                             free(texto);
                             free(texto_memoria);
-                            } else {
-                                log_info(io_logger, "MOCK: Salida simulada STDOUT recibida.");
-                            }
-
+                            
+                        } else if(ok_memoria == RESPUESTA_OK_MEMORIA) {
+                            // Se recibe una respuesta OK por parte de la memoria pero no envío contenido para imprimir
+                            log_error(io_logger, "ERROR: La memoria devolvió OK pero no envió el texto.");
+                            free(payload_kernel);
+                            break;
+                        } else {
+                            log_error(io_logger, "Error desconocido en memoria. Código recibido: %d", ok_memoria);                            
+                            free(payload_kernel);
+                            break;
                         }
 
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION); 
@@ -229,14 +262,4 @@ int main(int argc, char* argv[]) {
 
     return EXIT_SUCCESS;
 
-}
-
-// Funcion original de handshake custom - no se usa mas pero se deja por referencia
-void enviar_handshake_kernel(int punto_conexion_kernel, char* mensaje){
-    uint32_t tamanio = strlen(mensaje) + 1;
-    uint32_t codigo_operacion = 0; // Por ahora IO_HANDSHAKE = 0    
-
-    send(punto_conexion_kernel, &codigo_operacion, sizeof(uint32_t), 0);
-    send(punto_conexion_kernel, &tamanio, sizeof(uint32_t), 0);
-    send(punto_conexion_kernel, mensaje, tamanio, 0);
 }

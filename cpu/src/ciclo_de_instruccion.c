@@ -11,7 +11,7 @@
 
 
 
-void ciclo_instruccion(int socket_kernel, int socket_memoria, int pid, t_registros* registros) {
+void ciclo_instruccion(int socket_kernel, int socket_memoria, int socket_memory_stick, int pid, t_registros* registros, uint32_t tam_max_segmento) {
 
     bool continua_ciclo_de_instruccion = true;
 
@@ -36,7 +36,8 @@ void ciclo_instruccion(int socket_kernel, int socket_memoria, int pid, t_registr
 
         log_info(logger, "## PID: %d - Ejecutando: %s - %s", pid, instruccion->nombre, parametros);
 
-        continua_ciclo_de_instruccion = execute(instruccion, registros, socket_kernel, pid);
+        continua_ciclo_de_instruccion = execute(instruccion, registros, socket_kernel, 
+                                            socket_memoria, socket_memory_stick, pid, tam_max_segmento);
 
         if(registros->PC == pc_antiguo){
             registros->PC++;

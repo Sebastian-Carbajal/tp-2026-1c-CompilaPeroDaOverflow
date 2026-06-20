@@ -9,7 +9,10 @@ bool execute(
     t_instruccion* instruccion,
     t_registros* registros,
     int socket_kernel,
-    int pid
+    int socket_memoria,
+    int socket_memory_stick,
+    int pid,
+    uint32_t tam_max_segmento
 );
 
 #endif

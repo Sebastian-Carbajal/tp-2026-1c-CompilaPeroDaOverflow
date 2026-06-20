@@ -20,7 +20,8 @@ void* atender_interrupt(void* arg) {
 
         hay_interrupcion = true;
 
-        log_info(logger, "## Llega interrupcion para PID: %d", pid);
+        log_info(logger, "## Interrupción recibida");
+        log_info(logger, "## Interrupción para PID: %d", pid);
         
     }
 

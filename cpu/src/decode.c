@@ -1,7 +1,5 @@
 #include "decode.h"
-#include <stdlib.h>
 #include <string.h>
-#include "decode.h"
 #include <stdlib.h>
 
 t_instruccion* decode(char* instruccion_raw) {
@@ -15,6 +13,8 @@ t_instruccion* decode(char* instruccion_raw) {
     char* token = strtok(copia, " ");
 
     instruccion->nombre = strdup(token);
+
+    instruccion->tipo = obtener_tipo_instruccion(instruccion->nombre);
 
     while((token = strtok(NULL, " "))!= NULL && instruccion->cantidad_parametros < MAX_PARAMETROS) {
 
@@ -68,6 +68,21 @@ static t_tipo_instruccion obtener_tipo_instruccion(const char* nombre) {
 
     if(strcmp(nombre, "EXIT") == 0)
         return INST_EXIT;
+
+    if(strcmp(nombre, "MOV_IN") == 0)
+        return INST_MOV_IN;
+
+    if(strcmp(nombre, "MOV_OUT") == 0)
+        return INST_MOV_OUT;
+
+    if(strcmp(nombre, "COPY_MEM") == 0)
+        return INST_COPY_MEM;
+
+    if(strcmp(nombre, "MEM_ALLOC") == 0)
+        return INST_MEM_ALLOC;
+
+    if(strcmp(nombre, "MEM_FREE") == 0)
+        return INST_MEM_FREE;
 
     return INST_DESCONOCIDA;
 }

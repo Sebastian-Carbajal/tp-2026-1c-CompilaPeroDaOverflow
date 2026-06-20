@@ -8,8 +8,10 @@
 void ciclo_instruccion(
     int socket_kernel,
     int socket_memoria,
+    int socket_memory_stick,
     int pid,
-    t_registros* registros
+    t_registros* registros,
+    uint32_t tam_max_segmento
 );
 
 #endif

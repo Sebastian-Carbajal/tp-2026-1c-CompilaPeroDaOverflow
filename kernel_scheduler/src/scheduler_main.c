@@ -27,6 +27,9 @@ t_list* lista_cpus = NULL;
 
 char* algoritmo_global = NULL;
 
+char* algoritmo_global = NULL;
+t_list* colas_multinivel = NULL;
+
 t_dictionary* diccionario_mutex = NULL;
 t_dictionary* diccionario_io = NULL;
 

@@ -7,6 +7,7 @@
 #include <contexto.h>
 #include <instrucciones.h>
 #include <ciclo_de_instruccion.h>
+#include <check_interrupt.h>
 
 
 t_log* logger;
@@ -43,6 +44,9 @@ int main(int argc, char* argv[]) {
 
     char* ip_memory_stick = config_get_string_value(config, "IP_MEMORY_STICK");
     char* puerto_memory_stick = config_get_string_value(config, "PUERTO_MEMORY_STICK");
+
+    char* tam_segmento_str = config_get_string_value(config, "TAM_MAX_SEGMENTO");
+    uint32_t tam_max_segmento = (uint32_t) atoi(tam_segmento_str);
    
 
     int conexion_kernel = crear_conexion(ip_kernel, puerto_kernel, logger);
@@ -58,6 +62,11 @@ int main(int argc, char* argv[]) {
     enviar_handshake(conexion_kernel, MODULO_CPU);
     enviar_handshake(conexion_kernel_memoria, MODULO_CPU);
     enviar_handshake(conexion_memory_stick, MODULO_CPU);
+
+
+    pthread_t hilo_interrupt;
+    int conexion_interrupt = crear_conexion(ip_kernel, puerto_kernel, logger);
+    pthread_create(&hilo_interrupt, NULL, atender_interrupt, &conexion_interrupt);
     
 
     log_info(logger, "CPU %s conectada correctamente", id_cpu);
@@ -67,14 +76,22 @@ int main(int argc, char* argv[]) {
 
     inicializar_registros(&registros);
 
-    int pid = recibir_pid(conexion_kernel);
+    while(1){
 
-    ciclo_instruccion(
-        conexion_kernel,
-        conexion_kernel_memoria,
-        pid,
-        &registros
-    );
+        int pid = recibir_pid(conexion_kernel);
+
+        t_contexto_ejecucion contexto =
+            solicitar_contexto( conexion_kernel_memoria, pid);
+
+        ciclo_instruccion(
+             conexion_kernel,
+             conexion_kernel_memoria,
+             conexion_memory_stick,
+             pid,
+             &contexto.registros,
+             tam_max_segmento
+         );
+}
 
     config_destroy(config);
 
