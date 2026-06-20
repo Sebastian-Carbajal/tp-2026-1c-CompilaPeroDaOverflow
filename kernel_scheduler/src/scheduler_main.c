@@ -21,6 +21,9 @@ t_list *cola_ready = NULL;
 t_list *cola_exec  = NULL;
 t_list *cola_block = NULL;
 
+char* algoritmo_global = NULL;
+t_list* colas_multinivel = NULL;
+
 t_dictionary* diccionario_mutex = NULL;
 t_dictionary* diccionario_io = NULL;
 

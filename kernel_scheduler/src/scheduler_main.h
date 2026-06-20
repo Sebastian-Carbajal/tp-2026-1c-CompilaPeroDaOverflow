@@ -35,4 +35,7 @@ extern int socket_memoria_global;
 extern t_dictionary* diccionario_mutex;
 extern t_dictionary* diccionario_io;
 
+extern char* algoritmo_global;
+extern t_list* colas_multinivel;
+
 #endif

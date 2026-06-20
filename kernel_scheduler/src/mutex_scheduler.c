@@ -1,5 +1,5 @@
-#include "mutex_scheduler.h"
 #include "scheduler_main.h"
+#include "mutex_scheduler.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -22,42 +22,138 @@ void mutex_lock(char* nombre, t_proceso* proceso){
         mutex->pid_tomador = proceso->pid;
         log_info(logger_scheduler, "## (%d) Toma el Mutex %s", proceso->pid, nombre);
         cambiar_estado(proceso, READY, logger_scheduler);
-        pthread_mutex_lock(&mutex_ready);
-        list_add(cola_ready, proceso);
-        pthread_mutex_unlock(&mutex_ready);
-        pthread_cond_signal(&cond_corto_plazo);
-    } else {
-        // mutex ocupado
-        cambiar_estado(proceso, BLOCK, logger_scheduler);
-        list_add(mutex->cola_espera, proceso);
+        agregar_a_cola_ready(proceso);
+        return;
+    } 
+
+    // mutex ocupado
+    cambiar_estado(proceso, BLOCK, logger_scheduler);
+    list_add(mutex->cola_espera, proceso);
+
+    // Si el algoritmo es CMN, se corta
+    if (strcmp(algoritmo_global, "CMN") != 0) return;
+
+    // Lógica de herencia de prioridades (Solo para CMN)
+    t_proceso* tomador = buscar_proceso_en_sistema(mutex->pid_tomador); 
+
+    // El tomador no existe, ya tiene una prioridad mejor o igual, se corta.
+    if(tomador == NULL || proceso->prioridad >= tomador->prioridad) return;
+
+    // Hay Inversión de Prioridades
+    log_info(logger_scheduler, "## Inversión detectada. PID %d hereda prioridad (%d) de PID %d", 
+             tomador->pid, proceso->prioridad, proceso->pid);
+
+    // Si está en EXEC o BLOCK, se actualiza la prioridad 
+        if (tomador->estadoProceso != READY) {
+        tomador->prioridad = proceso->prioridad;
+        return;
     }
+
+    // Si está en READY, se mueve de lista
+    pthread_mutex_lock(&mutex_ready);
+    t_cola_multinivel* cola_origen = list_get(colas_multinivel, tomador->prioridad);
+        int pos = buscar_posicion(cola_origen->procesos_ready, tomador->pid);
+            if (pos != -1) {
+                list_remove(cola_origen->procesos_ready, pos);
+            }
+
+            tomador->prioridad = proceso->prioridad;
+
+    t_cola_multinivel* cola_destino = list_get(colas_multinivel, tomador->prioridad);
+    list_add(cola_destino->procesos_ready, tomador);
+
+    pthread_mutex_unlock(&mutex_ready);
+
 }
 
-void mutex_unlock(char* nombre, t_proceso* proceso){
+void mutex_unlock(char* nombre, t_proceso* proceso) {
     t_mutex* mutex = dictionary_get(diccionario_mutex, nombre);
     if(mutex == NULL) return;
 
-    if(mutex->pid_tomador == proceso->pid){
-        mutex->pid_tomador = -1;
-        log_info(logger_scheduler, "## (%d) Libera el Mutex %s", proceso->pid, nombre);
-
-        if(!list_is_empty(mutex->cola_espera)){
-            t_proceso* proceso_desbloqueado = list_remove(mutex->cola_espera, 0);
-            mutex->pid_tomador = proceso_desbloqueado->pid;
-            log_info(logger_scheduler, "## (%d) Toma el Mutex %s", proceso_desbloqueado->pid, nombre);
-            
-            cambiar_estado(proceso_desbloqueado, READY, logger_scheduler);
-            pthread_mutex_lock(&mutex_ready);
-            list_add(cola_ready, proceso_desbloqueado);
-            pthread_mutex_unlock(&mutex_ready);
-            pthread_cond_signal(&cond_corto_plazo);
-        }
-        
-
-        cambiar_estado(proceso, READY, logger_scheduler);
-        pthread_mutex_lock(&mutex_ready);
-        list_add(cola_ready, proceso);
-        pthread_mutex_unlock(&mutex_ready);
-        pthread_cond_signal(&cond_corto_plazo);
+    if (mutex->pid_tomador != proceso->pid) {
+        log_warning(logger_scheduler, "El proceso %d intentó liberar el Mutex %s pero no es el dueño.", proceso->pid, nombre);
+        return;
     }
+
+    // 1. Libera el Mutex
+    mutex->pid_tomador = -1;
+    log_info(logger_scheduler, "## (%d) Libera el Mutex %s", proceso->pid, nombre);
+
+    // 2. RESTAURACIÓN DE PRIORIDAD
+    if (strcmp(algoritmo_global, "CMN") == 0) {
+        if (proceso->prioridad != proceso->prioridad_original) {
+            log_info(logger_scheduler, "## PID %d restaura su prioridad original a %d", 
+                    proceso->pid, proceso->prioridad_original);
+                    proceso->prioridad = proceso->prioridad_original;
+        }
+    }
+
+    // 3. Despierta al siguiente
+    if(!list_is_empty(mutex->cola_espera)){
+        t_proceso* proceso_desbloqueado = list_remove(mutex->cola_espera, 0);
+        mutex->pid_tomador = proceso_desbloqueado->pid;
+        log_info(logger_scheduler, "## (%d) Toma el Mutex %s", proceso_desbloqueado->pid, nombre);
+        
+        cambiar_estado(proceso_desbloqueado, READY, logger_scheduler);
+        agregar_a_cola_ready(proceso_desbloqueado);
+    }
+
+    // 4. El proceso actual vuelve a READY
+    cambiar_estado(proceso, READY, logger_scheduler);
+    agregar_a_cola_ready(proceso);
+
+}
+
+t_proceso* buscar_proceso_en_sistema(int pid) {
+    t_proceso* encontrado = NULL;
+
+    // 1. Buscar en EXEC
+    encontrado = buscar_por_pid_en_lista(cola_exec, pid);
+    if (encontrado != NULL) return encontrado;
+
+    // 2. Buscar en BLOCK
+    encontrado = buscar_por_pid_en_lista(cola_block, pid);
+    if (encontrado != NULL) return encontrado;
+
+    // 3. Buscar en READY
+    if (strcmp(algoritmo_global, "CMN") == 0) {
+        // Recorremos las colas multinivel y le pasamos la lista interna de cada una para buscar el proceso por pid
+        for(int i = 0; i < list_size(colas_multinivel); i++) {
+            t_cola_multinivel* cola = list_get(colas_multinivel, i);
+            encontrado = buscar_por_pid_en_lista(cola->procesos_ready, pid);
+            if (encontrado != NULL) return encontrado;
+        }
+    } else {
+        // Cola Ready global (FIFO / RR)
+        encontrado = buscar_por_pid_en_lista(cola_ready, pid);
+        if (encontrado != NULL) return encontrado;
+    }
+
+    // Si llegamos hasta acá, el proceso no existe (o ya hizo EXIT)
+    return NULL;
+}
+
+t_proceso* buscar_por_pid_en_lista(t_list* lista, int pid) {
+    if (lista == NULL) return NULL;
+    
+    for(int i = 0; i < list_size(lista); i++) {
+        t_proceso* proceso_en_lista = list_get(lista, i);
+        if(proceso_en_lista->pid == pid) {
+            return proceso_en_lista;
+        }
+    }
+    return NULL;
+}
+
+void agregar_a_cola_ready(t_proceso* proceso) {
+    pthread_mutex_lock(&mutex_ready);
+    
+    if (strcmp(algoritmo_global, "CMN") == 0) {
+        t_cola_multinivel* cola_dest = list_get(colas_multinivel, proceso->prioridad);
+        list_add(cola_dest->procesos_ready, proceso);
+    } else {
+        list_add(cola_ready, proceso);
+    }
+    pthread_mutex_unlock(&mutex_ready);
+    pthread_cond_signal(&cond_corto_plazo);
 }

@@ -1,9 +1,10 @@
 #ifndef MUTEX_SCHEDULER_H
 #define MUTEX_SCHEDULER_H
 
-#include <commons/collections/list.h>
 #include <commons/collections/dictionary.h>
+#include <commons/collections/list.h>
 #include <utils/proceso.h>
+#include <utils/utils.h>
 
 typedef struct {
     char* nombre;
@@ -14,5 +15,10 @@ typedef struct {
 void mutex_create(char* nombre);
 void mutex_lock(char* nombre, t_proceso* proceso);
 void mutex_unlock(char* nombre, t_proceso* proceso);
+
+t_proceso* buscar_proceso_en_sistema(int pid); // Busca por pid de proceso en todas las colas y devuelve un puntero al proceso o NULL 
+t_proceso* buscar_por_pid_en_lista(t_list* lista, int pid); // Busca por pid de proceso en una lista dada
+
+void agregar_a_cola_ready(t_proceso* proceso); // Agrega un proceso a la cola de ready correspondiente según el algoritmo
 
 #endif
