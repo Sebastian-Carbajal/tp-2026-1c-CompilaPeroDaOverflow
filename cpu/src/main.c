@@ -89,7 +89,8 @@ int main(int argc, char* argv[]) {
              conexion_memory_stick,
              pid,
              &contexto.registros,
-             tam_max_segmento
+             tam_max_segmento,
+             contexto.tabla_segmentos
          );
 }
 

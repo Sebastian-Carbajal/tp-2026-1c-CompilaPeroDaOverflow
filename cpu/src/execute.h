@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include "registros.h"
 #include "instrucciones.h"
+#include <commons/collections/list.h>
 
 bool execute(
     t_instruccion* instruccion,
@@ -12,7 +13,8 @@ bool execute(
     int socket_memoria,
     int socket_memory_stick,
     int pid,
-    uint32_t tam_max_segmento
+    uint32_t tam_max_segmento,
+    t_list* tabla_segmentos
 );
 
 #endif

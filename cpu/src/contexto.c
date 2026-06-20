@@ -1,5 +1,8 @@
 #include "contexto.h"
 #include "registros.h"
+#include "mmu.h"
+#include <utils/serializacion.h>
+#include <utils/protocolo.h>
 
 
 t_contexto_ejecucion solicitar_contexto(int socket_memoria, int pid){
