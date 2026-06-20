@@ -7,7 +7,7 @@
 #include <commons/config.h>
 
 #define cant_minima_de_parametros_CPU 3
-#define error_de_conexion "Error al conectar la CPU"
+#define error_de_conexion "Error al conectarse con Kernel o Kernel Memoria"
 
 extern t_log* logger;
 extern t_config* config;
