@@ -1,6 +1,7 @@
 #include <utils/utils.h>
 #include <utils/conexion.h>
 #include <utils/protocolo.h>
+#include <utils/serializacion.h>
 #include "memory_stick_main.h"
 #include "operaciones_memory_stick.h"
 
@@ -57,6 +58,15 @@ int main(int argc, char* argv[]) {
     return EXIT_FAILURE;
 }
       log_info(logger_memory_stick, "## Conectado a Kernel Memory");
+
+      // Informar el tamaño de este Memory Stick al Kernel Memory.
+      // El KM lo usa para ampliar el espacio total de memoria.
+      uint32_t tam_a_enviar = (uint32_t) tamanio_stick;
+      t_paquete* paquete_tamanio = crear_paquete(MODULO_MEMORY_STICK);
+      agregar_a_paquete(paquete_tamanio, &tam_a_enviar, sizeof(uint32_t));
+      enviar_paquete(paquete_tamanio, conexion_kernel_memory);
+      eliminar_paquete(paquete_tamanio);
+
       int *fd_kernel_memory = malloc(sizeof(int));
         *fd_kernel_memory= conexion_kernel_memory;
         
