@@ -95,7 +95,7 @@ int main(int argc, char* argv[]) {
 
     signal(SIGPIPE, SIG_IGN); //para que funque el poder conectar múltiples cpu
 
-    logger_scheduler = iniciar_logger("kernel_scheduler/kernel_scheduler.log", "SCHEDULER", "INFO");
+    logger_scheduler = iniciar_logger("kernel_scheduler.log", "SCHEDULER", "INFO");
     config_scheduler = crear_config(argv[1]);
 
     char* ip_memoria = config_get_string_value(config_scheduler, "IP_MEMORIA");
