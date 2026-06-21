@@ -1,6 +1,3 @@
-#include <utils/utils.h>
-#include <utils/conexion.h>
-#include <utils/protocolo.h>
 #include "main.h"
 #include <stdio.h>
 #include <registros.h>
@@ -8,6 +5,10 @@
 #include <instrucciones.h>
 #include <ciclo_de_instruccion.h>
 #include <check_interrupt.h>
+#include <utils/utils.h>
+#include <utils/conexion.h>
+#include <utils/protocolo.h>
+#include <bits/pthreadtypes.h>
 
 
 t_log* logger;

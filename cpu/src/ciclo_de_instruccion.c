@@ -1,7 +1,5 @@
 #include "ciclo_de_instruccion.h"
 #include "main.h"
-#include "ciclo_de_instruccion.h"
-#include "main.h"
 #include "instrucciones.h"
 #include "fetch.h"
 #include "execute.h"

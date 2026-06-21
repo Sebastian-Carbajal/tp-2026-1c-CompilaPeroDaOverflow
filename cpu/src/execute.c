@@ -210,9 +210,9 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
 
             log_info(logger, "## PID: %d - EXIT", pid);
             avisar_al_kernel(socket_kernel, EXIT, pid, id_cpu);
-            return false;
 
             return false;
+
         }
 
         case INST_SLEEP:
@@ -243,16 +243,17 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             return false;
         
         }
+        
         case INST_INIT_PROC:{
 
             log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
             avisar_al_kernel(socket_kernel, INIT_PROC, pid, id_cpu);
-            return false;
 
             return false;
+        }
 
 
-        case INST_DESCONOCIDA:
+        case INST_DESCONOCIDA:{
 
             log_error(logger, "Instruccion desconocida: %s", instruccion->nombre);
 
