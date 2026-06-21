@@ -2,32 +2,6 @@
 #include <string.h>
 #include <stdlib.h>
 
-t_instruccion* decode(char* instruccion_raw) {
-
-    t_instruccion* instruccion = malloc(sizeof(t_instruccion));
-
-    instruccion->cantidad_parametros = 0;
-
-    char* copia = strdup(instruccion_raw);
-
-    char* token = strtok(copia, " ");
-
-    instruccion->nombre = strdup(token);
-
-    instruccion->tipo = obtener_tipo_instruccion(instruccion->nombre);
-
-    while((token = strtok(NULL, " "))!= NULL && instruccion->cantidad_parametros < MAX_PARAMETROS) {
-
-        instruccion->parametros[instruccion->cantidad_parametros] = strdup(token);
-
-        instruccion->cantidad_parametros++;
-    }
-
-    free(copia);
-
-    return instruccion;
-}
-
 static t_tipo_instruccion obtener_tipo_instruccion(const char* nombre) {
 
     if(strcmp(nombre, "NOOP") == 0)
@@ -86,3 +60,31 @@ static t_tipo_instruccion obtener_tipo_instruccion(const char* nombre) {
 
     return INST_DESCONOCIDA;
 }
+
+
+t_instruccion* decode(char* instruccion_raw) {
+
+    t_instruccion* instruccion = malloc(sizeof(t_instruccion));
+
+    instruccion->cantidad_parametros = 0;
+
+    char* copia = strdup(instruccion_raw);
+
+    char* token = strtok(copia, " ");
+
+    instruccion->nombre = strdup(token);
+
+    instruccion->tipo = obtener_tipo_instruccion(instruccion->nombre);
+
+    while((token = strtok(NULL, " "))!= NULL && instruccion->cantidad_parametros < MAX_PARAMETROS) {
+
+        instruccion->parametros[instruccion->cantidad_parametros] = strdup(token);
+
+        instruccion->cantidad_parametros++;
+    }
+
+    free(copia);
+
+    return instruccion;
+}
+
