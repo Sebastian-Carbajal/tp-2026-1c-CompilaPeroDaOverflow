@@ -5,6 +5,7 @@
 #include "execute.h"
 #include "decode.h"
 #include "mmu.h"
+#include "check_interrupt.h" 
 
 #include <stdbool.h>
 #include <string.h>
@@ -16,6 +17,15 @@ void ciclo_instruccion(int socket_kernel, int socket_memoria, int socket_memory_
 
     while(continua_ciclo_de_instruccion) {
 
+        if (hay_interrupcion && pid_interrumpido == pid) {
+
+            log_info(logger, "## Interrupción recibida");
+
+            hay_interrupcion = false;
+
+            break;
+        }
+
         uint32_t pc_antiguo = registros->PC;
 
         char* instruccion_raw = fetch(socket_memoria, pid, registros->PC);
@@ -26,10 +36,11 @@ void ciclo_instruccion(int socket_kernel, int socket_memoria, int socket_memory_
 
         for(int i = 0; i < instruccion->cantidad_parametros; i++) {
 
-            strcat(parametros, instruccion->parametros[i]);
-
+            strncat(parametros, instruccion->parametros[i], MAX_LOG_PARAMS - strlen(parametros) - 1);
+    
             if(i != instruccion->cantidad_parametros - 1){
-                strcat(parametros, " ");
+
+                strncat(parametros, " ", MAX_LOG_PARAMS - strlen(parametros) - 1);
             }
         }
 

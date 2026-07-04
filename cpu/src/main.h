@@ -1,5 +1,5 @@
-#ifndef CPU_MAIN_H
-#define CPU_MAIN_H
+#ifndef MAIN_H
+#define MAIN_H
 
 #include <stdlib.h>
 #include <string.h>
@@ -11,5 +11,7 @@
 
 extern t_log* logger;
 extern t_config* config;
+
+int recibir_pid(int socket);
 
 #endif

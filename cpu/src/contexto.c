@@ -6,7 +6,7 @@
 
 t_contexto_ejecucion solicitar_contexto(int socket_memoria, int pid){
     
-    t_contexto_ejecucion contexto;
+    t_contexto_ejecucion contexto = {0};
     contexto.pid = pid;
     
     t_paquete* paquete = crear_paquete(PEDIR_CONTEXTO);

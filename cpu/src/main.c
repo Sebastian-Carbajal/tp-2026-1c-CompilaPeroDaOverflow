@@ -99,7 +99,11 @@ int main(int argc, char* argv[]) {
              tam_max_segmento,
              contexto.tabla_segmentos
          );
-}
+
+         list_destroy_and_destroy_elements(contexto.tabla_segmentos, free);
+    }
+
+    pthread_join(hilo_interrupt, NULL);
 
     config_destroy(config);
 

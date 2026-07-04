@@ -104,10 +104,22 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
         }
 
         case INST_MOV_IN: {
+            if (tabla_segmentos == NULL) {
+                log_error(logger, "## PID: %d - Error: tabla_segmentos NULL", pid);
+                return false;
+            }
+
+
             t_registro_ref reg_destino = obtener_registro(registros, instruccion->parametros[0]);
-            uint32_t dir_logica = atoi(instruccion->parametros[1]);
+            uint32_t dir_logica = (uint32_t) strtol(instruccion->parametros[1], NULL, 10);
     
             uint32_t dir_fisica = 0;
+
+            if (tabla_segmentos == NULL) {
+                log_error(logger, "## PID: %d - Error: tabla_segmentos NULL", pid);
+                return false;
+            }
+
             if (traducir_direccion(tabla_segmentos, dir_logica, sizeof(uint32_t), &dir_fisica, tam_max_segmento) == -1) {
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento", pid);
                 return false;
@@ -135,7 +147,7 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
 
         case INST_MOV_OUT: {
             
-            uint32_t dir_logica = atoi(instruccion->parametros[0]);
+            uint32_t dir_logica = (uint32_t) strtol(instruccion->parametros[0], NULL, 10);
             t_registro_ref reg_origen = obtener_registro(registros, instruccion->parametros[1]);
     
             uint32_t dir_fisica = 0;
@@ -163,8 +175,8 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
         }
 
         case INST_COPY_MEM: {
-            uint32_t dir_logica_origen = atoi(instruccion->parametros[0]);
-            uint32_t dir_logica_destino = atoi(instruccion->parametros[1]);
+            uint32_t dir_logica_origen = (uint32_t) strtol(instruccion->parametros[0], NULL, 10);
+            uint32_t dir_logica_destino = (uint32_t) strtol(instruccion->parametros[1], NULL, 10);
             uint32_t tamaño = atoi(instruccion->parametros[2]);
     
             uint32_t dir_fisica_origen = 0;
