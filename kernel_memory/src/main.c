@@ -1006,17 +1006,9 @@ void* esperar_conexiones(void* arg) {
                 // antes de mandar su tamaño. Si leemos primero, deadlock.
                 enviar_handshake_ok(socket_cliente);
 
-                // [FIX VM] El stick manda su tamaño con enviar_paquete, que
-                // antepone un op_code. Hay que consumirlo antes del buffer.
-                recibir_operacion(socket_cliente);
-
-                int size;
-                void* buffer = recibir_buffer(&size, socket_cliente);
+                // [FIX VM] Ahora el stick manda el tamanio por socket, enviar paquete usaba op_code,y el stick estaba mandando t_tipo_modulo
                 uint32_t tam_stick = 0;
-                if (buffer != NULL && size >= (int)sizeof(uint32_t)) {
-                    memcpy(&tam_stick, buffer, sizeof(uint32_t));
-                }
-                free(buffer);
+                recibir_datos(socket_cliente, &tam_stick, sizeof(uint32_t));
 
                 pthread_mutex_lock(&mutex_memoria);
                 agregar_memory_stick(socket_cliente, tam_stick);
