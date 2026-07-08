@@ -345,6 +345,11 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             enviar_datos(socket_kernel, &prioridad, sizeof(int));
             enviar_datos(socket_kernel, &len_path, sizeof(int));
             enviar_datos(socket_kernel, instruccion->parametros[0], len_path);
+
+            int orden_del_scheduler = recibir_operacion(socket_kernel);
+            if (orden_del_scheduler == CONTINUAR_EJECUCION_CPU) {
+            return true; 
+            }
             return false;
         }
 
