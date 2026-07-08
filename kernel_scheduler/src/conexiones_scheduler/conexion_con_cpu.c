@@ -114,7 +114,8 @@ void* atender_conexion_cpu(void* arg) {
                 pthread_mutex_unlock(&mutex_new);
 
                 pthread_cond_signal(&cond_largo_plazo); // despierta largo plazo
-                enviar_respuesta_ok_paquete(socket_cliente, CONTINUAR_EJECUCION_CPU);
+                int respuesta_cpu = CONTINUAR_EJECUCION_CPU;
+                enviar_datos(socket_cliente, &respuesta_cpu, sizeof(int));
                 break;
             }
 
