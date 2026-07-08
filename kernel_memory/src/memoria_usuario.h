@@ -35,6 +35,7 @@ uint32_t obtener_espacio_libre(void);
 int crear_segmento(t_list* tabla_segmentos, int id, uint32_t tamanio);
 void eliminar_segmento(t_list* tabla_segmentos, int id);
 void liberar_todos_los_segmentos(t_list* tabla_segmentos);
+void resetear_huecos_desde(uint32_t base_libre);
 
 t_segmento* buscar_segmento(t_list* tabla_segmentos, int id);
 

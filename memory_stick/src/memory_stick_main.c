@@ -66,6 +66,7 @@ int main(int argc, char* argv[]) {
       t_paquete* paquete_tamanio = crear_paquete(MODULO_MEMORY_STICK);
       agregar_a_paquete(paquete_tamanio, &tam_a_enviar, sizeof(uint32_t));
       enviar_paquete(paquete_tamanio, conexion_kernel_memory);
+      log_info(logger_memory_stick, "## DEBUG: tamano enviado al KM");
       eliminar_paquete(paquete_tamanio);
 
       int *fd_kernel_memory = malloc(sizeof(int));

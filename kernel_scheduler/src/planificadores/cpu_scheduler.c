@@ -44,3 +44,20 @@ void liberar_cpu(int id_cpu) {
     pthread_mutex_unlock(&mutex_cpus);
     pthread_cond_signal(&cond_corto_plazo);
 }
+
+// Desalojo por compactación: se envía una interrupción a cada CPU ocupada.
+// Los procesos desalojados vuelven al PRINCIPIO de READY (regla del enunciado),
+// lo cual maneja el flujo normal de interrupción/fin de quantum.
+void desalojar_todas_las_cpus(void) {
+    pthread_mutex_lock(&mutex_cpus);
+    for (int i = 0; i < list_size(lista_cpus); i++) {
+        t_cpu_scheduler* cpu = list_get(lista_cpus, i);
+        if (cpu->estado == CPU_OCUPADA && cpu->socket_interrupt != -1) {
+            // Enviar interrupción de desalojo (pid -1 = desalojo genérico)
+            int pid_desalojo = -1;
+            enviar_datos(cpu->socket_interrupt, &pid_desalojo, sizeof(int));
+            log_info(logger_scheduler, "## Desalojo enviado a CPU %d por compactación", cpu->id);
+        }
+    }
+    pthread_mutex_unlock(&mutex_cpus);
+}

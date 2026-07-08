@@ -1,5 +1,6 @@
 #include "conexion_con_io.h"
 #include "../planificadores/planificador_corto_plazo.h"
+#include "../mutex_scheduler.h"
 #include <pthread.h>
 
 void* atender_conexion_io(void* arg) {
@@ -22,22 +23,36 @@ void* atender_conexion_io(void* arg) {
         }
 
         if (operacion == IO_FIN_OPERACION) {
-            pthread_mutex_lock(&mutex_block);
-            if (!list_is_empty(cola_block)) {
-                t_proceso* proceso = list_remove(cola_block, 0);
-                pthread_mutex_unlock(&mutex_block);
+            // Consumir el buffer del paquete de fin
+            int size; void* b = recibir_buffer(&size, socket_io); free(b);
 
+            // El fin de IO nos dice qué PID terminó. Como el módulo IO original
+            // no manda el PID, tomamos el primero de BLOCK (modelo 1-a-1 de IO).
+            // Si el proceso estaba suspendido, está en SUSP.BLOCK.
+            pthread_mutex_lock(&mutex_block);
+            t_proceso* proceso = list_is_empty(cola_block) ? NULL : list_remove(cola_block, 0);
+            pthread_mutex_unlock(&mutex_block);
+
+            if (proceso != NULL) {
+                // Terminó IO estando en BLOCK -> READY
                 log_info(logger_scheduler, "## (%d) finalizó IO y pasa a READY / SUSP. READY", proceso->pid);
-                
                 cambiar_estado(proceso, READY, logger_scheduler);
-                
-                pthread_mutex_lock(&mutex_ready);
-                list_add(cola_ready, proceso);
-                pthread_mutex_unlock(&mutex_ready);
-                
+                agregar_a_cola_ready(proceso);
                 pthread_cond_signal(&cond_corto_plazo);
             } else {
-                pthread_mutex_unlock(&mutex_block);
+                // No estaba en BLOCK: estaba suspendido (SUSP.BLOCK) -> SUSP.READY
+                pthread_mutex_lock(&mutex_susp_block);
+                t_proceso* susp = list_is_empty(cola_susp_block) ? NULL : list_remove(cola_susp_block, 0);
+                pthread_mutex_unlock(&mutex_susp_block);
+                if (susp != NULL) {
+                    log_info(logger_scheduler, "## (%d) finalizó IO y pasa a READY / SUSP. READY", susp->pid);
+                    cambiar_estado(susp, SUSP_READY, logger_scheduler);
+                    pthread_mutex_lock(&mutex_susp_ready);
+                    list_add(cola_susp_ready, susp);
+                    pthread_mutex_unlock(&mutex_susp_ready);
+                    // No se puede desuspender hasta que haya memoria; el mediano
+                    // plazo lo intentará ante nueva memoria / liberación.
+                }
             }
         }
     }

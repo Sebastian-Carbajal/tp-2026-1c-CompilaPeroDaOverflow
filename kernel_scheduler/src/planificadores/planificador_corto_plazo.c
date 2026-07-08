@@ -70,7 +70,7 @@ void* planificador_corto_plazo(void* arg) {
         pthread_mutex_lock(&mutex_ready);
 
 
-        while(!hay_procesos_en_ready() || !hay_cpu_libre()){
+        while(!hay_procesos_en_ready() || !hay_cpu_libre() || compactacion_en_curso){
             pthread_cond_wait(&cond_corto_plazo, &mutex_ready);
         }
 

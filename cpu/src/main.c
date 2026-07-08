@@ -65,7 +65,10 @@ int main(int argc, char* argv[]) {
     enviar_datos(conexion_kernel, &id_cpu_int, sizeof(int));
 
     enviar_handshake(conexion_kernel_memoria, MODULO_CPU);
+    enviar_datos(conexion_kernel_memoria, &id_cpu_int, sizeof(int));
+
     enviar_handshake(conexion_memory_stick, MODULO_CPU);
+    enviar_datos(conexion_memory_stick, &id_cpu_int, sizeof(int));
 
 
     pthread_t hilo_interrupt;

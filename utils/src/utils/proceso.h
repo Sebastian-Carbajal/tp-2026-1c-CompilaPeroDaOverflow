@@ -2,6 +2,7 @@
 #define UTILS_PROCESO_H_
 
 #include <commons/log.h>
+#include <commons/collections/list.h>
 #include <utils/utils.h>
 
 
@@ -21,6 +22,7 @@ typedef struct{
     int prioridad;
     int prioridad_original;
     char *path;
+    long long timestamp_suspension;  // ms desde epoch al entrar a SUSP (para desempate)
 }   t_proceso;
 
 
