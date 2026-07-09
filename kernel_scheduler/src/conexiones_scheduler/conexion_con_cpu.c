@@ -215,6 +215,7 @@ void* atender_conexion_cpu(void* arg) {
                 cambiar_estado(proceso, ESTADO_EXIT, logger_scheduler);
                 finalizar_proceso_en_memoria(proceso->pid);
                 liberar_cpu(resultado.id_cpu);
+                intentar_desuspender_procesos();
                 break;
             }
 

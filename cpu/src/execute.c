@@ -132,6 +132,9 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
 
             if (traducir_direccion(tabla_segmentos, dir_logica, sizeof(uint32_t), &dir_fisica, tam_max_segmento) == -1) {
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento", pid);
+                t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+                actualizar_contexto(socket_memoria, &ctx);
+                avisar_al_kernel(socket_kernel, SEG_FAULT, pid, id_cpu);
                 return false;
             }
     
@@ -170,6 +173,9 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             if (traducir_direccion(tabla_segmentos, dir_logica, sizeof(uint32_t), &dir_fisica, tam_max_segmento) == -1) {
 
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento", pid);
+                t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+                actualizar_contexto(socket_memoria, &ctx);
+                avisar_al_kernel(socket_kernel, SEG_FAULT, pid, id_cpu);
 
                 return false;
             }
@@ -205,11 +211,18 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
     
             if (traducir_direccion(tabla_segmentos, dir_logica_origen, tamaño, &dir_fisica_origen, tam_max_segmento) == -1) {
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento (origen)", pid);
+                t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+                actualizar_contexto(socket_memoria, &ctx);
+                avisar_al_kernel(socket_kernel, SEG_FAULT, pid, id_cpu);
                 return false;
             }
     
             if (traducir_direccion(tabla_segmentos, dir_logica_destino, tamaño, &dir_fisica_destino, tam_max_segmento) == -1) {
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento (destino)", pid);
+
+                t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+                actualizar_contexto(socket_memoria, &ctx);
+                avisar_al_kernel(socket_kernel, SEG_FAULT, pid, id_cpu);
                 return false;
             }
     
