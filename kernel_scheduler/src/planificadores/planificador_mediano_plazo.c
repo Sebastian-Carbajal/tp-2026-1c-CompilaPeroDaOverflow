@@ -108,7 +108,8 @@ void enviar_peticion_a_io(void* resultado_ptr) {
     t_list* keys = dictionary_keys(diccionario_io);
     if (list_is_empty(keys)) {
         log_warning(logger_scheduler, "No hay módulos IO conectados para PID %d", r->pid);
-        list_destroy_and_destroy_elements(keys, free);
+        //Si borramos los elementos tambien los otros procesos de la cpu que necesiten IO van a buscar en memoria liberada
+        list_destroy(keys);
         return;
     }
     int socket_io = (int)(intptr_t)dictionary_get(diccionario_io, list_get(keys, 0));
@@ -118,6 +119,7 @@ void enviar_peticion_a_io(void* resultado_ptr) {
         // El módulo IO espera el tiempo (int). La CPU manda uint32; coincide en tamaño.
         int tiempo = (int) r->io_tiempo;
         t_paquete* paquete = crear_paquete(IO_SLEEP);
+        agregar_a_paquete(paquete, &(r->pid), sizeof(int));
         agregar_a_paquete(paquete, &tiempo, sizeof(int));
         enviar_paquete(paquete, socket_io);
         eliminar_paquete(paquete);
@@ -128,6 +130,7 @@ void enviar_peticion_a_io(void* resultado_ptr) {
         t_op_code op = (r->tipo_io == IO_STDIN) ? IO_STDIN : IO_STDOUT;
         int tamanio = (int) r->io_tamanio;
         t_paquete* paquete = crear_paquete(op);
+        agregar_a_paquete(paquete, &(r->pid), sizeof(int));
         agregar_a_paquete(paquete, &tamanio, sizeof(int));
         agregar_a_paquete(paquete, &r->io_dir_logica, sizeof(uint32_t)); // ya es dir física
         enviar_paquete(paquete, socket_io);

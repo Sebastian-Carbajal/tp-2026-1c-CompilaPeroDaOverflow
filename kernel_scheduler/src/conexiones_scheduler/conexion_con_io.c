@@ -24,13 +24,20 @@ void* atender_conexion_io(void* arg) {
 
         if (operacion == IO_FIN_OPERACION) {
             // Consumir el buffer del paquete de fin
-            int size; void* b = recibir_buffer(&size, socket_io); free(b);
+            int size; 
+            void* b = recibir_buffer(&size, socket_io); free(b);
 
-            // El fin de IO nos dice qué PID terminó. Como el módulo IO original
-            // no manda el PID, tomamos el primero de BLOCK (modelo 1-a-1 de IO).
-            // Si el proceso estaba suspendido, está en SUSP.BLOCK.
+            //Se necesita que el modulo IO maneje PIDS 
+            int pid;
+            memcpy(&pid, b, sizeof(int));
+            free(b);
+
             pthread_mutex_lock(&mutex_block);
-            t_proceso* proceso = list_is_empty(cola_block) ? NULL : list_remove(cola_block, 0);
+            int pos = buscar_posicion(cola_block, pid);
+            t_proceso* proceso = NULL;
+            if (pos != -1) {
+            proceso = list_remove(cola_block, pos);
+            }
             pthread_mutex_unlock(&mutex_block);
 
             if (proceso != NULL) {

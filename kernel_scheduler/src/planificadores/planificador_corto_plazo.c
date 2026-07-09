@@ -107,6 +107,8 @@ void* planificador_corto_plazo(void* arg) {
             
             pthread_mutex_unlock(&mutex_exec);
 
+            log_info(logger_scheduler, "PID %d enviado a CPU. Algoritmo asignado a su cola: [%s]", proceso->pid, algoritmo_a_usar);
+
            if(algoritmo_a_usar != NULL && strcmp(algoritmo_a_usar, "RR") == 0) {
                 t_args_timer* args_timer = malloc(sizeof(t_args_timer));
                 args_timer->proceso = proceso;

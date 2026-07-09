@@ -86,12 +86,22 @@ int main(int argc, char* argv[]) {
                     int size_buffer;
                     void* buffer = recibir_buffer(&size_buffer, punto_conexion_kernel);
                     int tiempo_a_dormir = *((int*)buffer);
+                    int pid;
+                    int offset = 0;
 
-                    log_info(io_logger, "Operacion IO_SLEEP solicitada. Durmiendo %d segundos...", tiempo_a_dormir);
+                    memcpy(&pid, buffer + offset, sizeof(int));
+                    offset += sizeof(int);
+                    
+                    memcpy(&tiempo_a_dormir, buffer + offset, sizeof(int));
+
+                    log_info(io_logger, "## PID: %d - Inicio de IO", pid);
+
+                    log_info(io_logger, "## PID: %d - Haciendo sleep por %d milisegundos.", pid, tiempo_a_dormir);
                     sleep(tiempo_a_dormir);
-                    log_info(io_logger, "Operacion IO_SLEEP finalizada.");
+                    log_info(io_logger, "## PID: %d - Fin de IO", pid);
                     
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION);
+                    agregar_a_paquete(paquete_ok, &pid, sizeof(int));
                     enviar_paquete(paquete_ok, punto_conexion_kernel);
                     
                     eliminar_paquete(paquete_ok);
@@ -107,12 +117,16 @@ int main(int argc, char* argv[]) {
                     void* payload_kernel = recibir_buffer(&payload_size, punto_conexion_kernel);
 
                     // Inicializar variables para almacenar lo enviado por el Kernel
+                    int pid;
                     int tamanio_lectura;
                     uint32_t direccion_fisica;
                     int offset_kernel = 0;
 
                     // Deserializar datos del buffer
-                    // Extraer inicialmente el tamaño del buffer
+                    //Extraer el PID inicialmente del buffer
+                    memcpy(&pid, payload_kernel + offset_kernel, sizeof(int));
+                    offset_kernel += sizeof(int);
+                    // Extraer el tamaño del buffer
                     memcpy(&tamanio_lectura, payload_kernel + offset_kernel, sizeof(int));
                     offset_kernel += sizeof(int);
 
@@ -120,7 +134,9 @@ int main(int argc, char* argv[]) {
                     memcpy(&direccion_fisica, payload_kernel + offset_kernel, sizeof(uint32_t));
                     offset_kernel += sizeof(int);
 
-                    log_info(io_logger, "Petición STDIN: Leer %d bytes y guardar en %d", tamanio_lectura, direccion_fisica);
+                    log_info(io_logger, "## PID: %d - Inicio de IO", pid);
+
+                    log_info(io_logger, "## PID: %d - Ingrese %d caracteres:", pid, tamanio_lectura);
 
                     char* texto_ingresado = readline("> Ingrese texto: ");
                     // Establecer limite en el ingreso de texto para evitar buffer overflow
@@ -165,7 +181,10 @@ int main(int argc, char* argv[]) {
                             break;
                         }
 
+                    log_info(io_logger, "## PID: %d - Fin de IO", pid);
+
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION); 
+                    agregar_a_paquete(paquete_ok, &pid, sizeof(int));
                     enviar_paquete(paquete_ok, punto_conexion_kernel);
 
                     eliminar_paquete(paquete_ok);
@@ -184,18 +203,24 @@ int main(int argc, char* argv[]) {
                     void* payload_kernel = recibir_buffer(&payload_size, punto_conexion_kernel);
 
                     // Inicializar variables para almacenar lo enviado por el Kernel
+                    int pid;
                     int tamanio_a_imprimir;
                     uint32_t direccion_fisica;
                     int offset_kernel = 0;
 
                     // Deserializar datos del buffer
-                    // Extraer inicialmente el tamaño del buffer
+                    //Extraer el PID inicialmente
+                    memcpy(&pid, payload_kernel + offset_kernel, sizeof(int));
+                    offset_kernel += sizeof(int);
+                    // Extraer el tamaño del buffer
                     memcpy(&tamanio_a_imprimir, payload_kernel + offset_kernel, sizeof(int));
                     offset_kernel += sizeof(int);
 
                     // Extraer dirección donde se almacena el contenido del buffer
                     memcpy(&direccion_fisica, payload_kernel + offset_kernel, sizeof(uint32_t));
                     offset_kernel += sizeof(int);
+
+                    log_info(io_logger, "## PID: %d - Inicio de IO", pid);
 
                     log_info(io_logger, "Petición STDOUT: Leer %d bytes y guardar en %d", tamanio_a_imprimir, direccion_fisica);
 
@@ -226,7 +251,7 @@ int main(int argc, char* argv[]) {
                             memcpy(texto, texto_memoria, tamanio_texto);
                             texto[tamanio_texto] = '\0';
 
-                            log_info(io_logger, "SALIDA STDOUT: %s", texto);
+                            log_info(io_logger, "## PID: %d - %s", pid, texto);
 
                             free(texto);
                             free(texto_memoria);
@@ -242,7 +267,10 @@ int main(int argc, char* argv[]) {
                             break;
                         }
 
+                    log_info(io_logger, "## PID: %d - Fin de IO", pid);
+
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION); 
+                    agregar_a_paquete(paquete_ok, &pid, sizeof(int));
                     enviar_paquete(paquete_ok, punto_conexion_kernel);
 
                     eliminar_paquete(paquete_ok);

@@ -80,6 +80,10 @@ void inicializar_planificadores(void) {
             list_add(colas_multinivel, nueva_cola);
             i++;
         }
+        for (int i = 0; i < list_size(colas_multinivel); i++) {
+             t_cola_multinivel* c = list_get(colas_multinivel, i); 
+             log_info(logger_scheduler, "Cola inicializada - Prioridad: %d, Algoritmo: [%s]", c->nivel_prioridad, c->algoritmo);
+              }
 
         log_info(logger_scheduler, "Planificador CMN inicializado con %d niveles de prioridad", i);
      } else {
@@ -163,8 +167,7 @@ int main(int argc, char* argv[]) {
     while(socket_cpu_global == -1) { usleep(100000); }
     sleep(1); // dar tiempo al hilo de la CPU
 
-    log_info(logger_scheduler, "proceso de prueba para testear");
-    t_proceso* p = crear_proceso(argv[2], 1, logger_scheduler);
+    t_proceso* p = crear_proceso(argv[2], 0, logger_scheduler);
     pthread_mutex_lock(&mutex_new);
     list_add(cola_new, p);
     pthread_mutex_unlock(&mutex_new);
