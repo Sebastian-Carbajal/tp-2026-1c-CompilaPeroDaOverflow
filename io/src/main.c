@@ -97,7 +97,7 @@ int main(int argc, char* argv[]) {
                     log_info(io_logger, "## PID: %d - Inicio de IO", pid);
 
                     log_info(io_logger, "## PID: %d - Haciendo sleep por %d milisegundos.", pid, tiempo_a_dormir);
-                    sleep(tiempo_a_dormir);
+                    usleep(tiempo_a_dormir * 1000);
                     log_info(io_logger, "## PID: %d - Fin de IO", pid);
                     
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION);

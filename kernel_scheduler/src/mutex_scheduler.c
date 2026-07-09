@@ -156,4 +156,23 @@ void agregar_a_cola_ready(t_proceso* proceso) {
     }
     pthread_mutex_unlock(&mutex_ready);
     pthread_cond_signal(&cond_corto_plazo);
+    if (strcmp(algoritmo_global, "CMN") == 0 && queue_preemption && proceso->pid != 0) {
+        pthread_mutex_lock(&mutex_exec);
+        if (!list_is_empty(cola_exec)) {
+            t_proceso* proceso_en_exec = list_get(cola_exec, 0);
+            if (proceso->prioridad < proceso_en_exec->prioridad) {
+                
+                
+                t_cpu_scheduler* cpu = list_get(lista_cpus, 0); 
+                if (cpu != NULL && cpu->socket_interrupt != -1) {
+                    log_info(logger_scheduler, "PREEMPTION: PID %d (Prio %d) desaloja a PID %d (Prio %d)", 
+                             proceso->pid, proceso->prioridad, proceso_en_exec->pid, proceso_en_exec->prioridad);
+                    
+                    enviar_datos(cpu->socket_interrupt, &proceso_en_exec->pid, sizeof(int));
+                }
+            }
+        }
+        pthread_mutex_unlock(&mutex_exec);
+    }
+        
 }

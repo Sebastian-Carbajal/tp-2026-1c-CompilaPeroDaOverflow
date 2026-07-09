@@ -25,7 +25,11 @@ void* atender_conexion_io(void* arg) {
         if (operacion == IO_FIN_OPERACION) {
             // Consumir el buffer del paquete de fin
             int size; 
-            void* b = recibir_buffer(&size, socket_io); free(b);
+            void* b = recibir_buffer(&size, socket_io); 
+            if (b == NULL) {
+            log_error(logger_scheduler, "Error: Se recibio un buffer NULL. La I/O se desconecto.");
+            break; 
+            }
 
             //Se necesita que el modulo IO maneje PIDS 
             int pid;
@@ -49,7 +53,11 @@ void* atender_conexion_io(void* arg) {
             } else {
                 // No estaba en BLOCK: estaba suspendido (SUSP.BLOCK) -> SUSP.READY
                 pthread_mutex_lock(&mutex_susp_block);
-                t_proceso* susp = list_is_empty(cola_susp_block) ? NULL : list_remove(cola_susp_block, 0);
+                int pos_susp = buscar_posicion(cola_susp_block, pid);
+                t_proceso* susp = NULL;
+                if(pos_susp != -1){
+                susp = list_remove(cola_susp_block, pos_susp);
+                }
                 pthread_mutex_unlock(&mutex_susp_block);
                 if (susp != NULL) {
                     log_info(logger_scheduler, "## (%d) finalizó IO y pasa a READY / SUSP. READY", susp->pid);
@@ -57,8 +65,10 @@ void* atender_conexion_io(void* arg) {
                     pthread_mutex_lock(&mutex_susp_ready);
                     list_add(cola_susp_ready, susp);
                     pthread_mutex_unlock(&mutex_susp_ready);
-                    // No se puede desuspender hasta que haya memoria; el mediano
-                    // plazo lo intentará ante nueva memoria / liberación.
+                    // El chequeo de memoria esta incluido en la funcion de intnetar desuspender
+                    //SI no hay memoria, no se va a desuspender
+
+                    intentar_desuspender_procesos();
                 }
             }
         }

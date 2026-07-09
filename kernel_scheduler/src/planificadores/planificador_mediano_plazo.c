@@ -48,6 +48,7 @@ static void* timer_suspension(void* arg) {
     list_add(cola_susp_block, proceso);
     pthread_mutex_unlock(&mutex_susp_block);
 
+    intentar_desuspender_procesos();
     return NULL;
 }
 
@@ -113,10 +114,11 @@ void enviar_peticion_a_io(void* resultado_ptr) {
         return;
     }
     int socket_io = (int)(intptr_t)dictionary_get(diccionario_io, list_get(keys, 0));
-    list_destroy_and_destroy_elements(keys, free);
+    list_destroy(keys);
 
     if (r->tipo_io == IO_SLEEP) {
         // El módulo IO espera el tiempo (int). La CPU manda uint32; coincide en tamaño.
+        int pid_a_enviar = r->pid;
         int tiempo = (int) r->io_tiempo;
         t_paquete* paquete = crear_paquete(IO_SLEEP);
         agregar_a_paquete(paquete, &(r->pid), sizeof(int));
@@ -129,8 +131,9 @@ void enviar_peticion_a_io(void* resultado_ptr) {
         // Sólo le pasamos [tamaño(int)][dir_física(uint32)].
         t_op_code op = (r->tipo_io == IO_STDIN) ? IO_STDIN : IO_STDOUT;
         int tamanio = (int) r->io_tamanio;
+        int pid_a_enviar = r->pid;
         t_paquete* paquete = crear_paquete(op);
-        agregar_a_paquete(paquete, &(r->pid), sizeof(int));
+        agregar_a_paquete(paquete, &pid_a_enviar, sizeof(int));
         agregar_a_paquete(paquete, &tamanio, sizeof(int));
         agregar_a_paquete(paquete, &r->io_dir_logica, sizeof(uint32_t)); // ya es dir física
         enviar_paquete(paquete, socket_io);

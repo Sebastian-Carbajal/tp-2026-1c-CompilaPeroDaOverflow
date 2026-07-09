@@ -5,6 +5,7 @@
 #include <commons/collections/list.h>
 #include <utils/proceso.h>
 #include <utils/utils.h>
+#include "./conexiones_scheduler/conexion_con_cpu.h"
 
 typedef struct {
     char* nombre;

@@ -127,11 +127,8 @@ void* atender_conexion_cpu(void* arg) {
 
                 cambiar_estado(proceso, READY, logger_scheduler);
 
-                pthread_mutex_lock(&mutex_ready);
-                list_add(cola_ready, proceso);
-                pthread_mutex_unlock(&mutex_ready);
+                agregar_a_cola_ready(proceso);
 
-                pthread_cond_signal(&cond_corto_plazo);
                 liberar_cpu(resultado.id_cpu);
                 break;
             }
@@ -141,10 +138,7 @@ void* atender_conexion_cpu(void* arg) {
                 if (proceso == NULL) break;
                 mutex_create(resultado.nombre_mutex);
                 cambiar_estado(proceso, READY, logger_scheduler);
-                pthread_mutex_lock(&mutex_ready);
-                list_add(cola_ready, proceso);
-                pthread_mutex_unlock(&mutex_ready);
-                pthread_cond_signal(&cond_corto_plazo);
+                agregar_a_cola_ready(proceso);
                 liberar_cpu(resultado.id_cpu);
                 break;
             }
@@ -233,6 +227,8 @@ void* atender_conexion_cpu(void* arg) {
                 // [FIX] Bug A: avisar al Kernel Memory que libere la memoria del Proceso.
                 finalizar_proceso_en_memoria(proceso->pid);
                 liberar_cpu(resultado.id_cpu);
+                //SI termina un proceso, que otros intenten entrar inmediatamanete
+                intentar_desuspender_procesos();
                 break; 
             }
             default:
