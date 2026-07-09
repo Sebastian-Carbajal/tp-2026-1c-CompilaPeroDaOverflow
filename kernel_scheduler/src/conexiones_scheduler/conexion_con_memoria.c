@@ -151,6 +151,8 @@ void* atender_notificaciones_memoria(void* arg) {
             case COMPACTACION_FINALIZADA: {
                 log_info(logger_scheduler, "## Fin de compactación");
                 compactacion_en_curso = false;
+                // Tras compactar se liberó/reordenó memoria: intentar des-suspender.
+                intentar_desuspender_procesos();
                 // Replanificar: despertar al corto plazo
                 pthread_cond_broadcast(&cond_corto_plazo);
                 break;

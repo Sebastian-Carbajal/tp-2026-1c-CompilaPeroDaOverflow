@@ -104,30 +104,33 @@ void intentar_desuspender_procesos(void) {
 void enviar_peticion_a_io(void* resultado_ptr) {
     t_resultado* r = (t_resultado*) resultado_ptr;
 
-    // Buscar un módulo IO conectado (por ahora, el primero disponible)
-    t_list* keys = dictionary_keys(diccionario_io);
-    if (list_is_empty(keys)) {
-        log_warning(logger_scheduler, "No hay módulos IO conectados para PID %d", r->pid);
-        list_destroy_and_destroy_elements(keys, free);
+    // Rutear al módulo IO del tipo correcto (no "el primero conectado").
+    char* key_tipo = (r->tipo_io == IO_STDIN) ? "STDIN"
+                   : (r->tipo_io == IO_STDOUT) ? "STDOUT" : "SLEEP";
+
+    if (!dictionary_has_key(diccionario_io, key_tipo)) {
+        log_warning(logger_scheduler, "No hay módulo IO tipo %s conectado para PID %d", key_tipo, r->pid);
         return;
     }
-    int socket_io = (int)(intptr_t)dictionary_get(diccionario_io, list_get(keys, 0));
-    list_destroy_and_destroy_elements(keys, free);
+    int socket_io = (int)(intptr_t)dictionary_get(diccionario_io, key_tipo);
 
     if (r->tipo_io == IO_SLEEP) {
-        // El módulo IO espera el tiempo (int). La CPU manda uint32; coincide en tamaño.
+        // El módulo IO espera [pid(int)][tiempo(int)]. El pid es para el log obligatorio.
         int tiempo = (int) r->io_tiempo;
         t_paquete* paquete = crear_paquete(IO_SLEEP);
+        agregar_a_paquete(paquete, &r->pid, sizeof(int));
         agregar_a_paquete(paquete, &tiempo, sizeof(int));
         enviar_paquete(paquete, socket_io);
         eliminar_paquete(paquete);
 
     } else {
         // STDIN / STDOUT: el módulo IO lee/escribe en el KM por su cuenta.
-        // Sólo le pasamos [tamaño(int)][dir_física(uint32)].
+        // Le pasamos [pid(int)][tamaño(int)][dir_física(uint32)].
+        // El pid es necesario para el log del KM y para el log obligatorio de IO.
         t_op_code op = (r->tipo_io == IO_STDIN) ? IO_STDIN : IO_STDOUT;
         int tamanio = (int) r->io_tamanio;
         t_paquete* paquete = crear_paquete(op);
+        agregar_a_paquete(paquete, &r->pid, sizeof(int));
         agregar_a_paquete(paquete, &tamanio, sizeof(int));
         agregar_a_paquete(paquete, &r->io_dir_logica, sizeof(uint32_t)); // ya es dir física
         enviar_paquete(paquete, socket_io);

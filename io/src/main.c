@@ -63,6 +63,13 @@ int main(int argc, char* argv[]) {
         enviar_handshake(punto_conexion_kernel, MODULO_IO);
         log_info(io_logger, "Handshake enviado: %s", argv[2]);
 
+        // Informar al Scheduler QUÉ tipo de IO somos, para que rutee por tipo.
+        int tipo_io;
+        if (strcmp(argv[2], "STDIN") == 0)       tipo_io = IO_STDIN;
+        else if (strcmp(argv[2], "STDOUT") == 0) tipo_io = IO_STDOUT;
+        else                                     tipo_io = IO_SLEEP;
+        enviar_datos(punto_conexion_kernel, &tipo_io, sizeof(int));
+
         // Retorno del handshake enviado a memoria
         enviar_handshake(memory_conection, MODULO_IO);
         log_info(io_logger, "Handshake enviado a memoria");
@@ -83,13 +90,19 @@ int main(int argc, char* argv[]) {
             switch(codigo_operacion){
                 case IO_SLEEP: 
                 {
+                    // Recibir [pid(int)][tiempo(int)] del Kernel
                     int size_buffer;
                     void* buffer = recibir_buffer(&size_buffer, punto_conexion_kernel);
-                    int tiempo_a_dormir = *((int*)buffer);
+                    int offset = 0;
+                    int pid;
+                    int tiempo_a_dormir;
+                    memcpy(&pid, buffer + offset, sizeof(int)); offset += sizeof(int);
+                    memcpy(&tiempo_a_dormir, buffer + offset, sizeof(int));
 
-                    log_info(io_logger, "Operacion IO_SLEEP solicitada. Durmiendo %d ms...", tiempo_a_dormir);
+                    log_info(io_logger, "## PID: %d - Inicio de IO", pid);
+                    log_info(io_logger, "## PID: %d - Haciendo sleep por %d milisegundos.", pid, tiempo_a_dormir);
                     usleep(tiempo_a_dormir * 1000);
-                    log_info(io_logger, "Operacion IO_SLEEP finalizada.");
+                    log_info(io_logger, "## PID: %d - Fin de IO", pid);
                     
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION);
                     enviar_paquete(paquete_ok, punto_conexion_kernel);
@@ -102,43 +115,44 @@ int main(int argc, char* argv[]) {
                 
                 case IO_STDIN:
                 {
-                    // Recibir tamaño y contenido (payload) del paquete
+                    // Recibir [pid(int)][tamaño(int)][dir_física(uint32)] del Kernel
                     int payload_size;
                     void* payload_kernel = recibir_buffer(&payload_size, punto_conexion_kernel);
 
-                    // Inicializar variables para almacenar lo enviado por el Kernel
+                    int pid;
                     int tamanio_lectura;
                     uint32_t direccion_fisica;
                     int offset_kernel = 0;
 
-                    // Deserializar datos del buffer
-                    // Extraer inicialmente el tamaño del buffer
+                    memcpy(&pid, payload_kernel + offset_kernel, sizeof(int));
+                    offset_kernel += sizeof(int);
                     memcpy(&tamanio_lectura, payload_kernel + offset_kernel, sizeof(int));
                     offset_kernel += sizeof(int);
-
-                    // Extraer dirección donde se almacena el contenido del buffer
                     memcpy(&direccion_fisica, payload_kernel + offset_kernel, sizeof(uint32_t));
-                    offset_kernel += sizeof(int);
 
-                    log_info(io_logger, "Petición STDIN: Leer %d bytes y guardar en %d", tamanio_lectura, direccion_fisica);
+                    log_info(io_logger, "## PID: %d - Inicio de IO", pid);
+                    log_info(io_logger, "## PID: %d - Ingrese %d caracteres:", pid, tamanio_lectura);
 
                     char* texto_ingresado = readline("> Ingrese texto: ");
-                    // Establecer limite en el ingreso de texto para evitar buffer overflow
+                    // Cortar al tamaño pedido; el resto se completa con '\0' (enunciado)
                     char* texto_resultante = string_substring_until(texto_ingresado, tamanio_lectura);
-                    int longitud_texto = string_length(texto_resultante);
 
-                    // CREAR PAQUETE A MEMORIA
+                    // Buffer de exactamente tamanio_lectura bytes, relleno con ceros
+                    void* buffer_a_escribir = calloc(1, tamanio_lectura > 0 ? tamanio_lectura : 1);
+                    memcpy(buffer_a_escribir, texto_resultante, string_length(texto_resultante));
+
+                    // Enviar a Memoria: [pid(int)][dir_física(uint32)][tamaño(int)][contenido]
                     t_paquete* peticion_escritura = crear_paquete(PETICION_ESCRITURA_A_MEMORIA);
-
-                    // Serializar dirección de memoria de escritura, tamaño y string (texto) 
+                    agregar_a_paquete(peticion_escritura, &pid, sizeof(int));
                     agregar_a_paquete(peticion_escritura, &direccion_fisica, sizeof(uint32_t));
-                    agregar_a_paquete(peticion_escritura, &longitud_texto, sizeof(int));
-                    agregar_a_paquete(peticion_escritura, &texto_resultante, longitud_texto + 1);
+                    agregar_a_paquete(peticion_escritura, &tamanio_lectura, sizeof(int));
+                    agregar_a_paquete(peticion_escritura, buffer_a_escribir, tamanio_lectura);
 
                     enviar_paquete(peticion_escritura, memory_conection);
                     eliminar_paquete(peticion_escritura);
+                    free(buffer_a_escribir);
 
-                    // Esperar a que memoria avise el guardado del paquete
+                    // Esperar a que memoria confirme la escritura
                     t_op_code ok_memoria = recibir_operacion(memory_conection);
 
                     // En caso de que la memoria pase por un crasheo
@@ -165,6 +179,8 @@ int main(int argc, char* argv[]) {
                             break;
                         }
 
+                    log_info(io_logger, "## PID: %d - Fin de IO", pid);
+
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION); 
                     enviar_paquete(paquete_ok, punto_conexion_kernel);
 
@@ -179,37 +195,33 @@ int main(int argc, char* argv[]) {
 
                 case IO_STDOUT:
                 {
-                    // Recibir tamaño y contenido (payload) del paquete
+                    // Recibir [pid(int)][tamaño(int)][dir_física(uint32)] del Kernel
                     int payload_size;
                     void* payload_kernel = recibir_buffer(&payload_size, punto_conexion_kernel);
 
-                    // Inicializar variables para almacenar lo enviado por el Kernel
+                    int pid;
                     int tamanio_a_imprimir;
                     uint32_t direccion_fisica;
                     int offset_kernel = 0;
 
-                    // Deserializar datos del buffer
-                    // Extraer inicialmente el tamaño del buffer
+                    memcpy(&pid, payload_kernel + offset_kernel, sizeof(int));
+                    offset_kernel += sizeof(int);
                     memcpy(&tamanio_a_imprimir, payload_kernel + offset_kernel, sizeof(int));
                     offset_kernel += sizeof(int);
-
-                    // Extraer dirección donde se almacena el contenido del buffer
                     memcpy(&direccion_fisica, payload_kernel + offset_kernel, sizeof(uint32_t));
-                    offset_kernel += sizeof(int);
 
-                    log_info(io_logger, "Petición STDOUT: Leer %d bytes y guardar en %d", tamanio_a_imprimir, direccion_fisica);
+                    log_info(io_logger, "## PID: %d - Inicio de IO", pid);
 
-                    // CREAR PAQUETE A MEMORIA
+                    // Pedir a Memoria: [pid(int)][dir_física(uint32)][tamaño(int)]
                     t_paquete* peticion_lectura = crear_paquete(PETICION_LECTURA_A_MEMORIA);
-
-                    // Serializar dirección de memoria de escritura, tamaño y string (texto) 
+                    agregar_a_paquete(peticion_lectura, &pid, sizeof(int));
                     agregar_a_paquete(peticion_lectura, &direccion_fisica, sizeof(uint32_t));
                     agregar_a_paquete(peticion_lectura, &tamanio_a_imprimir, sizeof(int));
 
                     enviar_paquete(peticion_lectura, memory_conection);
                     eliminar_paquete(peticion_lectura);
 
-                    // Esperar a que memoria avise el guardado del paquete
+                    // Esperar la respuesta con el contenido leído
                     t_op_code ok_memoria = recibir_operacion(memory_conection);
 
                     // En caso de que la memoria pase por un crasheo 
@@ -226,7 +238,7 @@ int main(int argc, char* argv[]) {
                             memcpy(texto, texto_memoria, tamanio_texto);
                             texto[tamanio_texto] = '\0';
 
-                            log_info(io_logger, "SALIDA STDOUT: %s", texto);
+                            log_info(io_logger, "## PID: %d - %s", pid, texto);
 
                             free(texto);
                             free(texto_memoria);
@@ -241,6 +253,8 @@ int main(int argc, char* argv[]) {
                             free(payload_kernel);
                             break;
                         }
+
+                    log_info(io_logger, "## PID: %d - Fin de IO", pid);
 
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION); 
                     enviar_paquete(paquete_ok, punto_conexion_kernel);

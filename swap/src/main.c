@@ -205,6 +205,31 @@ int main(int argc, char* argv[]) {
                     free(cont_pagina);
                     break;
                 }
+                case SWAP_LIBERAR_BLOQUE:
+                {
+                    int size_buffer;
+                    void* buffer = recibir_buffer(&size_buffer, marca_conexion);
+                    int numero_bloque;
+                    memcpy(&numero_bloque, buffer, sizeof(int));
+                    free(buffer);
+
+                    log_info(swap_logger, "Petición recibida: LIBERAR BLOQUE %d.", numero_bloque);
+
+                    // Validación nro bloque
+                    if (numero_bloque >= 0 && numero_bloque < cantidad_bloques_swap) {
+                        // Marcar el bloque como libre en el bitmap
+                        bitarray_clean_bit(bitmap_swap, numero_bloque);
+                        log_info(swap_logger, "Bloque %d liberado correctamente.", numero_bloque);
+                    } else {
+                        log_error(swap_logger, "Error: Índice de bloque fuera de rango: %d", numero_bloque);
+                    }
+
+                    // Confirmación al Kernel Memory
+                    t_paquete* paquete_ok = crear_paquete(RESPUESTA_OK_SWAP);
+                    enviar_paquete(paquete_ok, marca_conexion);
+                    eliminar_paquete(paquete_ok);
+                    break;
+                }
                 default:
                     log_warning(swap_logger, "Operación no reconocida.");
                     break;

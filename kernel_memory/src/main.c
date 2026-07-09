@@ -292,6 +292,18 @@ void compactar(int fd_que_pide) {
     pthread_mutex_unlock(&mutex_scheduler);
 }
 
+// Notifica al Scheduler que se liberó memoria (MEM_FREE / fin de proceso), para
+// que el mediano plazo intente des-suspender procesos. Fire-and-forget, mismo
+// patrón que la notificación de "stick nuevo". Reusamos NOTIFICAR_NUEVA_MEMORIA
+// porque el Scheduler ya la mapea a intentar_desuspender_procesos().
+void notificar_memoria_disponible(void) {
+    pthread_mutex_lock(&mutex_scheduler);
+    if (socket_scheduler_notif != -1) {
+        enviar_respuesta_ok_paquete(socket_scheduler_notif, NOTIFICAR_NUEVA_MEMORIA);
+    }
+    pthread_mutex_unlock(&mutex_scheduler);
+}
+
 // --- SWAP: reserva y E/S de bloques (síncrono, protegido por mutex_swap) ---
 
 // Reserva un bloque libre en el SWAP. Devuelve el número de bloque, o -1.
@@ -356,6 +368,23 @@ void* swap_leer_bloque(int numero_bloque) {
 
     pthread_mutex_unlock(&mutex_swap);
     return buffer; // el llamador libera
+}
+
+// Libera (marca como disponible) un bloque en el SWAP.
+int swap_liberar_bloque(int numero_bloque) {
+    if (socket_swap == -1) return -1;
+    pthread_mutex_lock(&mutex_swap);
+
+    t_paquete* paquete = crear_paquete(SWAP_LIBERAR_BLOQUE);
+    agregar_a_paquete(paquete, &numero_bloque, sizeof(int));
+    enviar_paquete(paquete, socket_swap);
+    eliminar_paquete(paquete);
+
+    t_op_code resp = recibir_operacion(socket_swap);
+    int size; void* b = recibir_buffer(&size, socket_swap); free(b);
+
+    pthread_mutex_unlock(&mutex_swap);
+    return (resp == RESPUESTA_OK_SWAP) ? 0 : -1;
 }
 
 // --- Suspensión / Des-suspensión ---
@@ -424,6 +453,29 @@ void suspender_proceso(int pid) {
     log_info(logger, "## PID: %d - Proceso Suspendido (%d segmentos a SWAP)", pid, cant);
 }
 
+// Libera en el SWAP todos los bloques de un Proceso y borra su entrada de tabla_swap.
+// Segura de llamar aunque el proceso no esté suspendido (no hace nada en ese caso).
+void liberar_swap_de_proceso(int pid) {
+    char key[16];
+    snprintf(key, sizeof(key), "%d", pid);
+
+    pthread_mutex_lock(&mutex_tabla_swap);
+    t_list* segmentos_swap = dictionary_remove(tabla_swap, key);
+    pthread_mutex_unlock(&mutex_tabla_swap);
+    if (segmentos_swap == NULL) return;
+
+    for (int i = 0; i < list_size(segmentos_swap); i++) {
+        t_segmento_swappeado* ss = list_get(segmentos_swap, i);
+        for (int b = 0; b < list_size(ss->bloques); b++) {
+            int* pb = list_get(ss->bloques, b);
+            swap_liberar_bloque(*pb);
+        }
+        list_destroy_and_destroy_elements(ss->bloques, free);
+        free(ss);
+    }
+    list_destroy(segmentos_swap);
+}
+
 // Restaura los segmentos del Proceso desde SWAP a memoria principal,
 // regenerando su tabla de segmentos. Devuelve 0 si pudo, -1 si no hay espacio.
 int desuspender_proceso(int pid) {
@@ -475,17 +527,8 @@ int desuspender_proceso(int pid) {
 
     pthread_mutex_unlock(&mutex_memoria);
 
-    // Limpiar la entrada de swap (los bloques quedan libres; el SWAP no lleva
-    // administración, así que simplemente los soltamos de nuestra tabla)
-    pthread_mutex_lock(&mutex_tabla_swap);
-    dictionary_remove(tabla_swap, key);
-    pthread_mutex_unlock(&mutex_tabla_swap);
-    for (int i = 0; i < list_size(segmentos_swap); i++) {
-        t_segmento_swappeado* ss = list_get(segmentos_swap, i);
-        list_destroy_and_destroy_elements(ss->bloques, free);
-        free(ss);
-    }
-    list_destroy(segmentos_swap);
+    // Liberar los bloques en el SWAP y borrar la entrada de tabla_swap.
+    liberar_swap_de_proceso(pid);
 
     log_info(logger, "## PID: %d - Proceso Des-suspendido (SWAP -> memoria)", pid);
     return 0;
@@ -756,6 +799,9 @@ void* atender_scheduler(void* arg) {
                     pthread_mutex_lock(&mutex_memoria);
                     eliminar_segmento(proc->tabla_segmentos, id_seg);
                     pthread_mutex_unlock(&mutex_memoria);
+
+                    // Se liberó memoria: avisar al Scheduler para que intente des-suspender.
+                    notificar_memoria_disponible();
                 }
                 enviar_respuesta_ok_paquete(fd_scheduler, RESPUESTA_OK);
                 break;
@@ -789,6 +835,9 @@ void* atender_scheduler(void* arg) {
                     liberar_todos_los_segmentos(proc->tabla_segmentos);
                     pthread_mutex_unlock(&mutex_memoria);
 
+                    // Si el proceso estaba suspendido, liberar también sus bloques de SWAP.
+                    liberar_swap_de_proceso(pid);
+
                     pthread_mutex_lock(&mutex_procesos);
                     list_remove_element(lista_procesos, proc);
                     pthread_mutex_unlock(&mutex_procesos);
@@ -797,6 +846,9 @@ void* atender_scheduler(void* arg) {
                     list_destroy(proc->tabla_segmentos);
                     free(proc->contexto);
                     free(proc);
+
+                    // Se liberó memoria: avisar al Scheduler para que intente des-suspender.
+                    notificar_memoria_disponible();
                 }
                 enviar_respuesta_ok_paquete(fd_scheduler, RESPUESTA_OK);
                 break;

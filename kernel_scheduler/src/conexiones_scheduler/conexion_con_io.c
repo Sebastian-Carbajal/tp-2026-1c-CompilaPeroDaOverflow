@@ -1,5 +1,6 @@
 #include "conexion_con_io.h"
 #include "../planificadores/planificador_corto_plazo.h"
+#include "../planificadores/planificador_mediano_plazo.h"
 #include "../mutex_scheduler.h"
 #include <pthread.h>
 
@@ -7,16 +8,20 @@ void* atender_conexion_io(void* arg) {
     int socket_io = *(int*)arg;
     free(arg);
 
-    log_info(logger_scheduler, "Hilo iniciado para atender módulo I/O en socket %d", socket_io);
-    char key[10];
-    sprintf(key, "%d", socket_io);
+    // El módulo IO nos informa su tipo (IO_SLEEP/IO_STDIN/IO_STDOUT) para rutear por tipo.
+    int tipo_io;
+    recibir_datos(socket_io, &tipo_io, sizeof(int));
+    char* key = (tipo_io == IO_STDIN) ? "STDIN"
+              : (tipo_io == IO_STDOUT) ? "STDOUT" : "SLEEP";
+
+    log_info(logger_scheduler, "Hilo iniciado para atender módulo I/O tipo %s en socket %d", key, socket_io);
     dictionary_put(diccionario_io, key, (void*)(intptr_t)socket_io);
 
     while (1) {
         t_op_code operacion = recibir_operacion(socket_io);
 
         if (operacion == (t_op_code)-1) {
-            log_info(logger_scheduler, "Módulo I/O desconectado (socket %d)", socket_io);
+            log_info(logger_scheduler, "Módulo I/O tipo %s desconectado (socket %d)", key, socket_io);
             dictionary_remove(diccionario_io, key);
             close(socket_io);
             break;
@@ -50,8 +55,9 @@ void* atender_conexion_io(void* arg) {
                     pthread_mutex_lock(&mutex_susp_ready);
                     list_add(cola_susp_ready, susp);
                     pthread_mutex_unlock(&mutex_susp_ready);
-                    // No se puede desuspender hasta que haya memoria; el mediano
-                    // plazo lo intentará ante nueva memoria / liberación.
+                    // El proceso terminó su IO estando suspendido: su memoria ya se
+                    // liberó al suspenderlo, así que intentamos des-suspenderlo ya.
+                    intentar_desuspender_procesos();
                 }
             }
         }

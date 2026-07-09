@@ -59,7 +59,8 @@ typedef enum {
     SUSPENDER_PROCESO,           // Scheduler -> KM: mover segmentos a SWAP
     DESUSPENDER_PROCESO,         // Scheduler -> KM: restaurar segmentos desde SWAP
     RESPUESTA_OK_DESUSPENSION,   // KM -> Scheduler: pudo des-suspender
-    RESPUESTA_ERROR_DESUSPENSION // KM -> Scheduler: no hay espacio para des-suspender
+    RESPUESTA_ERROR_DESUSPENSION, // KM -> Scheduler: no hay espacio para des-suspender
+    SWAP_LIBERAR_BLOQUE          // KM -> SWAP: marcar un bloque como libre
 } t_op_code;
 
 typedef struct {
