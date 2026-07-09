@@ -87,8 +87,8 @@ int main(int argc, char* argv[]) {
                     void* buffer = recibir_buffer(&size_buffer, punto_conexion_kernel);
                     int tiempo_a_dormir = *((int*)buffer);
 
-                    log_info(io_logger, "Operacion IO_SLEEP solicitada. Durmiendo %d segundos...", tiempo_a_dormir);
-                    sleep(tiempo_a_dormir);
+                    log_info(io_logger, "Operacion IO_SLEEP solicitada. Durmiendo %d ms...", tiempo_a_dormir);
+                    usleep(tiempo_a_dormir * 1000);
                     log_info(io_logger, "Operacion IO_SLEEP finalizada.");
                     
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION);

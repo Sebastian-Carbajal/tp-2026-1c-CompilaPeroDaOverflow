@@ -177,10 +177,10 @@ void* leer_de_sticks(uint32_t direccion_fisica, uint32_t tamanio) {
         eliminar_paquete(paquete);
 
         t_op_code resp = recibir_operacion(socket_stick);
-        if (resp != RESPUESTA_OK_STICK) { free(resultado); return NULL; }
-
         int size;
         void* buffer = recibir_buffer(&size, socket_stick);
+
+        if (resp != RESPUESTA_OK_STICK) { free(resultado); return NULL; }
         memcpy((char*)resultado + leidos, buffer, a_leer);
         free(buffer);
 
@@ -288,7 +288,7 @@ void compactar(int fd_que_pide) {
 
     // Avisar al scheduler que termino
     pthread_mutex_lock(&mutex_scheduler);
-    enviar_respuesta_ok_paquete(socket_scheduler, COMPACTACION_FINALIZADA);
+    enviar_respuesta_ok_paquete(socket_scheduler_notif, COMPACTACION_FINALIZADA);
     pthread_mutex_unlock(&mutex_scheduler);
 }
 
@@ -918,21 +918,6 @@ void* atender_memory_stick(void* arg) {
     int fd_stick = *(int*)arg;
     free(arg);
     log_info(logger, "Hilo de Memory Stick iniciado - FD: %d", fd_stick);
-    while (true) {
-        t_op_code operacion = recibir_operacion(fd_stick);
-        if (operacion == -1) {
-            log_info(logger, "Memory Stick desconectada - notificando corrupción");
-            // Enunciado: si un stick se desconecta, la memoria queda corrupta
-            // y el Scheduler debe finalizar todo con motivo BSOD.
-            pthread_mutex_lock(&mutex_scheduler);
-            if (socket_scheduler_notif != -1) {
-                enviar_respuesta_ok_paquete(socket_scheduler_notif, NOTIFICAR_MEMORIA_CORRUPTA);
-            }
-            pthread_mutex_unlock(&mutex_scheduler);
-            break;
-        }
-    }
-    close(fd_stick);
     return NULL;
 }
 

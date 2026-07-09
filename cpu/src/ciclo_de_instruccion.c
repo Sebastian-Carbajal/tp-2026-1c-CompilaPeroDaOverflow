@@ -21,7 +21,7 @@ void ciclo_instruccion(int socket_kernel, int socket_memoria, int socket_memory_
     while(continua_ciclo_de_instruccion) {
 
         // Interrupción: puede ser al PID en curso o un desalojo genérico (pid -1)
-        if (hay_interrupcion && (pid_interrumpido == pid || pid_interrumpido == -1)) {
+        if (hay_interrupcion && pid_interrumpido == pid) {
 
             log_info(logger, "## Interrupción recibida");
 
