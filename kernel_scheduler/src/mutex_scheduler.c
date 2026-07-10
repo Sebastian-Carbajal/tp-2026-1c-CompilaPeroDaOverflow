@@ -2,6 +2,7 @@
 #include "mutex_scheduler.h"
 #include <stdlib.h>
 #include <string.h>
+#include "planificadores/planificador_mediano_plazo.h"
 
 
 void mutex_create(char* nombre){
@@ -29,6 +30,7 @@ void mutex_lock(char* nombre, t_proceso* proceso){
     // mutex ocupado
     cambiar_estado(proceso, BLOCK, logger_scheduler);
     list_add(mutex->cola_espera, proceso);
+    lanzar_timer_suspension(proceso->pid);
 
     // Si el algoritmo es CMN, se corta
     if (strcmp(algoritmo_global, "CMN") != 0) return;
