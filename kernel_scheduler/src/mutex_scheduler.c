@@ -41,25 +41,22 @@ void mutex_lock(char* nombre, t_proceso* proceso){
     // El tomador no existe, ya tiene una prioridad mejor o igual, se corta.
     if(tomador == NULL || proceso->prioridad >= tomador->prioridad) return;
 
-    // Hay Inversión de Prioridades
-    log_info(logger_scheduler, "## Inversión detectada. PID %d hereda prioridad (%d) de PID %d", 
-             tomador->pid, proceso->prioridad, proceso->pid);
+    int prioridad_anterior = tomador->prioridad;
+    tomador->prioridad = proceso->prioridad;
+    log_info(logger_scheduler, "## (%d) Cambio de prioridad: %d - %d",
+             tomador->pid, prioridad_anterior, tomador->prioridad);
 
-    // Si está en EXEC o BLOCK, se actualiza la prioridad 
-        if (tomador->estadoProceso != READY) {
-        tomador->prioridad = proceso->prioridad;
+    if (tomador->estadoProceso != READY) {
         return;
     }
 
     // Si está en READY, se mueve de lista
     pthread_mutex_lock(&mutex_ready);
-    t_cola_multinivel* cola_origen = list_get(colas_multinivel, tomador->prioridad);
+    t_cola_multinivel* cola_origen = list_get(colas_multinivel, prioridad_anterior);
         int pos = buscar_posicion(cola_origen->procesos_ready, tomador->pid);
             if (pos != -1) {
                 list_remove(cola_origen->procesos_ready, pos);
             }
-
-            tomador->prioridad = proceso->prioridad;
 
     t_cola_multinivel* cola_destino = list_get(colas_multinivel, tomador->prioridad);
     list_add(cola_destino->procesos_ready, tomador);
@@ -84,9 +81,10 @@ void mutex_unlock(char* nombre, t_proceso* proceso) {
     // 2. RESTAURACIÓN DE PRIORIDAD
     if (strcmp(algoritmo_global, "CMN") == 0) {
         if (proceso->prioridad != proceso->prioridad_original) {
-            log_info(logger_scheduler, "## PID %d restaura su prioridad original a %d", 
-                    proceso->pid, proceso->prioridad_original);
-                    proceso->prioridad = proceso->prioridad_original;
+            int prio_anterior = proceso->prioridad;
+            proceso->prioridad = proceso->prioridad_original;
+            log_info(logger_scheduler, "## (%d) Cambio de prioridad: %d - %d",
+                     proceso->pid, prio_anterior, proceso->prioridad);
         }
     }
 
