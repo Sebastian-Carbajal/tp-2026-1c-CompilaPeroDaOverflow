@@ -226,6 +226,12 @@ void* atender_conexion_cpu(void* arg) {
                 finalizar_proceso_en_memoria(proceso->pid);
                 liberar_cpu(resultado.id_cpu);
                 intentar_desuspender_procesos();
+
+                if (proceso->path != NULL) {
+                    free(proceso->path);
+                }
+                free(proceso);
+
                 break;
             }
 
@@ -240,10 +246,23 @@ void* atender_conexion_cpu(void* arg) {
                 liberar_cpu(resultado.id_cpu);
                 //SI termina un proceso, que otros intenten entrar inmediatamanete
                 intentar_desuspender_procesos();
+
+                if (proceso->path != NULL) {
+                    free(proceso->path);
+                }
+                free(proceso);
+
                 break; 
             }
             default:
                 break;
+        }
+        
+        if (resultado.path != NULL) {
+            free(resultado.path);
+        }
+        if (resultado.nombre_mutex != NULL) {
+            free(resultado.nombre_mutex);
         }
     }
     return NULL;
