@@ -123,7 +123,17 @@ void* atender_conexion_cpu(void* arg) {
                 t_proceso* proceso = sacar_de_exec(resultado.pid);
                 if (proceso == NULL) break;
 
-                log_info(logger_scheduler, "## (%d) - Desalojado por fin de quantum", proceso->pid);
+                if (proceso->pid == preemption_pid_victima) {
+        log_info(logger_scheduler, "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d", 
+                 proceso->pid,                   
+                 proceso->prioridad,             
+                 preemption_pid_causante,        
+                 preemption_prio_causante);      
+        
+                 preemption_pid_victima = -1; 
+                } else {
+        log_info(logger_scheduler, "## (%d) - Desalojado por fin de quantum", proceso->pid);
+                }
 
                 cambiar_estado(proceso, READY, logger_scheduler);
 
