@@ -45,6 +45,7 @@ void mutex_lock(char* nombre, t_proceso* proceso){
 
     // Si está en EXEC o BLOCK, se actualiza la prioridad 
         if (tomador->estadoProceso != READY) {
+        log_info(logger_scheduler, "## %d Cambio de prioridad: %d - %d", tomador->pid, tomador->prioridad, proceso->prioridad);
         tomador->prioridad = proceso->prioridad;
         return;
     }
@@ -56,9 +57,8 @@ void mutex_lock(char* nombre, t_proceso* proceso){
             if (pos != -1) {
                 list_remove(cola_origen->procesos_ready, pos);
             }
-
+            log_info(logger_scheduler, "## %d Cambio de prioridad: %d - %d", tomador->pid, tomador->prioridad, proceso->prioridad);
             tomador->prioridad = proceso->prioridad;
-
     t_cola_multinivel* cola_destino = list_get(colas_multinivel, tomador->prioridad);
     list_add(cola_destino->procesos_ready, tomador);
 
@@ -82,6 +82,7 @@ void mutex_unlock(char* nombre, t_proceso* proceso) {
     // 2. RESTAURACIÓN DE PRIORIDAD
     if (strcmp(algoritmo_global, "CMN") == 0) {
         if (proceso->prioridad != proceso->prioridad_original) {
+            log_info(logger_scheduler, "## %d Cambio de prioridad: %d - %d", proceso->pid, proceso->prioridad, proceso->prioridad_original);
             log_info(logger_scheduler, "## PID %d restaura su prioridad original a %d", 
                     proceso->pid, proceso->prioridad_original);
                     proceso->prioridad = proceso->prioridad_original;
