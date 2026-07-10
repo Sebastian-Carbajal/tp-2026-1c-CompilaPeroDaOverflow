@@ -123,7 +123,17 @@ void* atender_conexion_cpu(void* arg) {
                 t_proceso* proceso = sacar_de_exec(resultado.pid);
                 if (proceso == NULL) break;
 
-                log_info(logger_scheduler, "## (%d) - Desalojado por fin de quantum", proceso->pid);
+                if (proceso->pid == preemption_pid_victima) {
+        log_info(logger_scheduler, "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d", 
+                 proceso->pid,                   
+                 proceso->prioridad,             
+                 preemption_pid_causante,        
+                 preemption_prio_causante);      
+        
+                 preemption_pid_victima = -1; 
+                } else {
+        log_info(logger_scheduler, "## (%d) - Desalojado por fin de quantum", proceso->pid);
+                }
 
                 cambiar_estado(proceso, READY, logger_scheduler);
 
@@ -216,6 +226,12 @@ void* atender_conexion_cpu(void* arg) {
                 finalizar_proceso_en_memoria(proceso->pid);
                 liberar_cpu(resultado.id_cpu);
                 intentar_desuspender_procesos();
+
+                if (proceso->path != NULL) {
+                    free(proceso->path);
+                }
+                free(proceso);
+
                 break;
             }
 
@@ -230,10 +246,23 @@ void* atender_conexion_cpu(void* arg) {
                 liberar_cpu(resultado.id_cpu);
                 //SI termina un proceso, que otros intenten entrar inmediatamanete
                 intentar_desuspender_procesos();
+
+                if (proceso->path != NULL) {
+                    free(proceso->path);
+                }
+                free(proceso);
+
                 break; 
             }
             default:
                 break;
+        }
+        
+        if (resultado.path != NULL) {
+            free(resultado.path);
+        }
+        if (resultado.nombre_mutex != NULL) {
+            free(resultado.nombre_mutex);
         }
     }
     return NULL;
