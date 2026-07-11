@@ -139,9 +139,9 @@ int escribir_en_sticks(uint32_t direccion_fisica, void* datos, uint32_t tamanio)
         eliminar_paquete(paquete);
 
         t_op_code resp = recibir_operacion(socket_stick);
-        int size;
-        void* buffer = recibir_buffer(&size, socket_stick);
-        free(buffer);
+        int size_resp;
+        void* buffer_resp = recibir_buffer(&size_resp, socket_stick);
+        if (buffer_resp != NULL) free(buffer_resp);
         if (resp != RESPUESTA_OK_STICK) return -1;
 
         escritos += a_escribir;
