@@ -64,10 +64,7 @@ int main(int argc, char* argv[]) {
       // El KM lo usa para ampliar el espacio total de memoria.
       uint32_t tam_a_enviar = (uint32_t) tamanio_stick;
       enviar_datos(conexion_kernel_memory, &tam_a_enviar, sizeof(uint32_t));
-<<<<<<< HEAD
-=======
       log_info(logger_memory_stick, "## DEBUG: tamano enviado al KM");
->>>>>>> integracion-parcial
 
       int *fd_kernel_memory = malloc(sizeof(int));
         *fd_kernel_memory= conexion_kernel_memory;
