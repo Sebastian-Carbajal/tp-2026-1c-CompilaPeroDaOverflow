@@ -11,6 +11,7 @@ t_proceso *sacar_proceso_por_algoritmo(t_list* lista, char** algoritmo);
 typedef struct {
     t_proceso* proceso;
     t_cpu_scheduler* cpu;
+    int racha;
 } t_args_timer;
 
 #endif

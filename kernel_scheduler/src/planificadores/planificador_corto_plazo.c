@@ -32,6 +32,7 @@ void* timer_quantum(void* arg) {
     t_args_timer* args = (t_args_timer*) arg;
     t_proceso* proceso_en_exec = args->proceso;
     t_cpu_scheduler* cpu = args->cpu;
+    int racha_esperada = args->racha;
     int quantum_ms = config_get_int_value(config_scheduler, "RR_QUANTUM");
     
 
@@ -40,7 +41,7 @@ void* timer_quantum(void* arg) {
 
     pthread_mutex_lock(&mutex_exec);
     int pos = buscar_posicion(cola_exec, proceso_en_exec->pid);
-    if(pos != -1) {
+    if(pos != -1 && proceso_en_exec->racha_ejecucion == racha_esperada) {
         log_info(logger_scheduler, "Enviando interrupción por fin de quantum al proceso %d", proceso_en_exec->pid);
         enviar_datos(cpu->socket_interrupt, &proceso_en_exec->pid, sizeof(int));
     }
@@ -95,6 +96,8 @@ void* planificador_corto_plazo(void* arg) {
 
         
             pthread_mutex_lock(&mutex_exec);
+            proceso->racha_ejecucion++; 
+            int racha_actual = proceso->racha_ejecucion;
             cambiar_estado(proceso, EXEC, logger_scheduler);
             list_add(cola_exec, proceso);
             
@@ -113,6 +116,7 @@ void* planificador_corto_plazo(void* arg) {
                 t_args_timer* args_timer = malloc(sizeof(t_args_timer));
                 args_timer->proceso = proceso;
                 args_timer->cpu = cpu;
+                args_timer->racha = racha_actual;
                 pthread_t hilo_timer;
                 pthread_create(&hilo_timer, NULL, timer_quantum, args_timer);
                 pthread_detach(hilo_timer);

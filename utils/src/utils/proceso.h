@@ -23,6 +23,7 @@ typedef struct{
     int prioridad_original;
     char *path;
     long long timestamp_suspension;  // ms desde epoch al entrar a SUSP (para desempate)
+    int racha_ejecucion;
 }   t_proceso;
 
 

@@ -44,6 +44,7 @@ t_proceso* crear_proceso(char* path, int prioridad, t_log* logger_scheduler) {
     proceso->prioridad_original = prioridad;
     proceso->estadoProceso = NEW;
     proceso->timestamp_suspension = 0;
+    proceso->racha_ejecucion = 0;
 
     log_info(logger_scheduler, "## (%d) Se crea el proceso - Estado: NEW", proceso->pid);
     return proceso;
