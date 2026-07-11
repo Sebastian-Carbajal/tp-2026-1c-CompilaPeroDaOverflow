@@ -21,5 +21,6 @@ t_cpu_scheduler* buscar_cpu_por_id(int id);
 t_cpu_scheduler* buscar_cpu_libre(void);
 bool hay_cpu_libre(void);
 void liberar_cpu(int id_cpu);
+void desalojar_todas_las_cpus(void);
 
 #endif

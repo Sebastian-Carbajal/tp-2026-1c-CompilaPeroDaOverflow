@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "main.h"
 #include "mmu.h"
+#include "contexto.h"
 #include <utils/protocolo.h>
 #include <utils/serializacion.h>
 
@@ -15,6 +16,15 @@ static void avisar_al_kernel(int socket_kernel, t_motivo_resultado_cpu motivo, i
     enviar_datos(socket_kernel, &op, sizeof(int));
     enviar_datos(socket_kernel, &pid, sizeof(int));
     enviar_datos(socket_kernel, &id_cpu, sizeof(int));
+}
+
+static void preparar_syscall(int socket_memoria, int pid, t_registros* registros) {
+    registros->PC++;
+    t_contexto_ejecucion ctx;
+    ctx.pid = pid;
+    ctx.registros = *registros;
+    ctx.tabla_segmentos = NULL;
+    actualizar_contexto(socket_memoria, &ctx);
 }
 
 bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kernel, 
@@ -109,9 +119,9 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
                 return false;
             }
 
-
             t_registro_ref reg_destino = obtener_registro(registros, instruccion->parametros[0]);
-            uint32_t dir_logica = (uint32_t) strtol(instruccion->parametros[1], NULL, 10);
+            t_registro_ref reg_si = obtener_registro(registros, "SI");
+            uint32_t dir_logica = leer_registro(reg_si);
     
             uint32_t dir_fisica = 0;
 
@@ -122,6 +132,9 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
 
             if (traducir_direccion(tabla_segmentos, dir_logica, sizeof(uint32_t), &dir_fisica, tam_max_segmento) == -1) {
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento", pid);
+                t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+                actualizar_contexto(socket_memoria, &ctx);
+                avisar_al_kernel(socket_kernel, SEG_FAULT, pid, id_cpu);
                 return false;
             }
     
@@ -134,8 +147,14 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             enviar_paquete(paquete, socket_memoria);
             eliminar_paquete(paquete);
     
+            recibir_operacion(socket_memoria);
+            int size_lectura;
+            void* buffer_lectura = recibir_buffer(&size_lectura, socket_memoria);
             uint32_t valor = 0;
-            recibir_datos(socket_memoria, &valor, sizeof(uint32_t));
+            if (buffer_lectura != NULL) {
+                memcpy(&valor, buffer_lectura, sizeof(uint32_t));
+                free(buffer_lectura);
+            }
     
             escribir_registro(reg_destino, valor);
     
@@ -144,16 +163,19 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             return true;
         }   
 
-
         case INST_MOV_OUT: {
             
-            uint32_t dir_logica = (uint32_t) strtol(instruccion->parametros[0], NULL, 10);
-            t_registro_ref reg_origen = obtener_registro(registros, instruccion->parametros[1]);
+            t_registro_ref reg_di = obtener_registro(registros, "DI");
+            uint32_t dir_logica = leer_registro(reg_di);
+            t_registro_ref reg_origen = obtener_registro(registros, instruccion->parametros[0]);
     
             uint32_t dir_fisica = 0;
             if (traducir_direccion(tabla_segmentos, dir_logica, sizeof(uint32_t), &dir_fisica, tam_max_segmento) == -1) {
 
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento", pid);
+                t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+                actualizar_contexto(socket_memoria, &ctx);
+                avisar_al_kernel(socket_kernel, SEG_FAULT, pid, id_cpu);
 
                 return false;
             }
@@ -168,7 +190,12 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             agregar_a_paquete(paquete, &valor, sizeof(uint32_t));
             enviar_paquete(paquete, socket_memoria);
             eliminar_paquete(paquete);
-            
+
+            recibir_operacion(socket_memoria);
+            int size_ok_w;
+            void* buffer_ok_w = recibir_buffer(&size_ok_w, socket_memoria);
+            free(buffer_ok_w);
+
             log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %u - Valor: %u", pid, dir_fisica, valor);
             
             return true;
@@ -184,11 +211,18 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
     
             if (traducir_direccion(tabla_segmentos, dir_logica_origen, tamaño, &dir_fisica_origen, tam_max_segmento) == -1) {
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento (origen)", pid);
+                t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+                actualizar_contexto(socket_memoria, &ctx);
+                avisar_al_kernel(socket_kernel, SEG_FAULT, pid, id_cpu);
                 return false;
             }
     
             if (traducir_direccion(tabla_segmentos, dir_logica_destino, tamaño, &dir_fisica_destino, tam_max_segmento) == -1) {
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento (destino)", pid);
+
+                t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+                actualizar_contexto(socket_memoria, &ctx);
+                avisar_al_kernel(socket_kernel, SEG_FAULT, pid, id_cpu);
                 return false;
             }
     
@@ -199,8 +233,9 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             enviar_paquete(paquete_lectura, socket_memoria);
             eliminar_paquete(paquete_lectura);
     
-            void* buffer = malloc(tamaño);
-            recibir_datos(socket_memoria, buffer, tamaño);
+            recibir_operacion(socket_memoria);
+            int size_copy;
+            void* buffer = recibir_buffer(&size_copy, socket_memoria);
     
             t_paquete* paquete_escritura = crear_paquete(PETICION_ESCRITURA_A_MEMORIA);
             agregar_a_paquete(paquete_escritura, &pid, sizeof(int));
@@ -210,71 +245,134 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             agregar_a_paquete(paquete_escritura, buffer, tamaño);
             enviar_paquete(paquete_escritura, socket_memoria);
             eliminar_paquete(paquete_escritura);
-    
+
+            recibir_operacion(socket_memoria);
+            int size_ok_c;
+            void* buffer_ok_c = recibir_buffer(&size_ok_c, socket_memoria);
+            free(buffer_ok_c);
+
             log_info(logger, "PID: %d - COPY_MEM: origen=%u, destino=%u, tamaño=%u", pid, dir_fisica_origen, dir_fisica_destino, tamaño);
     
             free(buffer);
             return true;
         }
 
-
         case INST_EXIT:{
-
             log_info(logger, "## PID: %d - EXIT", pid);
+            // EXIT no incrementa PC útilmente, pero v1.1 pide actualizar contexto.
+            registros->PC++;
+            t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+            actualizar_contexto(socket_memoria, &ctx);
             avisar_al_kernel(socket_kernel, EXIT, pid, id_cpu);
-
             return false;
-
         }
 
-        case INST_SLEEP:
-        case INST_STDIN:
-        case INST_STDOUT:{
-        log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
+        case INST_SLEEP: {
+            log_info(logger, "## PID: %d - Syscall: SLEEP", pid);
+            preparar_syscall(socket_memoria, pid, registros);
             avisar_al_kernel(socket_kernel, IO_SOLICITADA, pid, id_cpu);
+            int tipo = IO_SLEEP;
+            uint32_t tiempo = (uint32_t) strtol(instruccion->parametros[0], NULL, 10);
+            enviar_datos(socket_kernel, &tipo, sizeof(int));
+            enviar_datos(socket_kernel, &tiempo, sizeof(uint32_t));
+            return false;
+        }
 
+        case INST_STDIN:
+        case INST_STDOUT: {
+            log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
+
+            // v1.1: STDIN/STDOUT viajan al KS con DIRECCIÓN FÍSICA. La CPU
+            // traduce la dir. lógica (que está en el registro) antes de mandar.
+            t_registro_ref reg_dir = obtener_registro(registros, instruccion->parametros[0]);
+            t_registro_ref reg_tam = obtener_registro(registros, instruccion->parametros[1]);
+            uint32_t dir_logica = leer_registro(reg_dir);
+            uint32_t tamanio = leer_registro(reg_tam);
+
+            uint32_t dir_fisica = 0;
+            if (traducir_direccion(tabla_segmentos, dir_logica, tamanio, &dir_fisica, tam_max_segmento) == -1) {
+                log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento (IO)", pid);
+                registros->PC++;
+                t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+                actualizar_contexto(socket_memoria, &ctx);
+                avisar_al_kernel(socket_kernel, SEG_FAULT, pid, id_cpu);
+                return false;
+            }
+
+            preparar_syscall(socket_memoria, pid, registros);
+            avisar_al_kernel(socket_kernel, IO_SOLICITADA, pid, id_cpu);
+            int tipo = (instruccion->tipo == INST_STDIN) ? IO_STDIN : IO_STDOUT;
+            enviar_datos(socket_kernel, &tipo, sizeof(int));
+            enviar_datos(socket_kernel, &dir_fisica, sizeof(uint32_t));
+            enviar_datos(socket_kernel, &tamanio, sizeof(uint32_t));
             return false;
         }
         case INST_MUTEX_CREATE:
         case INST_MUTEX_LOCK:
         case INST_MUTEX_UNLOCK: {
             log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
-            
+
+            preparar_syscall(socket_memoria, pid, registros);
+
             t_motivo_resultado_cpu motivo_mutex;
             if (instruccion->tipo == INST_MUTEX_CREATE) motivo_mutex = MUTEX_CREATE;
             else if (instruccion->tipo == INST_MUTEX_LOCK) motivo_mutex = MUTEX_LOCK;
             else motivo_mutex = MUTEX_UNLOCK;
 
             avisar_al_kernel(socket_kernel, motivo_mutex, pid, id_cpu);
-            
+
             // Mandamos el string del parámetro (el nombre del mutex)
             int len_param = strlen(instruccion->parametros[0]) + 1;
             enviar_datos(socket_kernel, &len_param, sizeof(int));
             enviar_datos(socket_kernel, instruccion->parametros[0], len_param);
-            
+
             return false;
-        
         }
         
+        case INST_MEM_ALLOC: {
+            log_info(logger, "## PID: %d - Syscall: MEM_ALLOC", pid);
+            preparar_syscall(socket_memoria, pid, registros);
+            avisar_al_kernel(socket_kernel, MEM_ALLOC, pid, id_cpu);
+            int id_seg = atoi(instruccion->parametros[0]);
+            uint32_t tamanio = (uint32_t) strtol(instruccion->parametros[1], NULL, 10);
+            enviar_datos(socket_kernel, &id_seg, sizeof(int));
+            enviar_datos(socket_kernel, &tamanio, sizeof(uint32_t));
+            return false;
+        }
+
+        case INST_MEM_FREE: {
+            log_info(logger, "## PID: %d - Syscall: MEM_FREE", pid);
+            preparar_syscall(socket_memoria, pid, registros);
+            avisar_al_kernel(socket_kernel, MEM_FREE, pid, id_cpu);
+            int id_seg = atoi(instruccion->parametros[0]);
+            enviar_datos(socket_kernel, &id_seg, sizeof(int));
+            return false;
+        }
+
         case INST_INIT_PROC:{
-
             log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
+            preparar_syscall(socket_memoria, pid, registros);
             avisar_al_kernel(socket_kernel, INIT_PROC, pid, id_cpu);
+            int prioridad = atoi(instruccion->parametros[1]);
+            int len_path = strlen(instruccion->parametros[0]) + 1;
+            enviar_datos(socket_kernel, &prioridad, sizeof(int));
+            enviar_datos(socket_kernel, &len_path, sizeof(int));
+            enviar_datos(socket_kernel, instruccion->parametros[0], len_path);
 
+            int orden_del_scheduler = recibir_operacion(socket_kernel);
+            if (orden_del_scheduler == CONTINUAR_EJECUCION_CPU) {
+            return true; 
+            }
             return false;
         }
-
 
         case INST_DESCONOCIDA:{
-
             log_error(logger, "Instruccion desconocida: %s", instruccion->nombre);
-
             return false;
+        }
     }
-
     return false;
 }
-        }
 
 static uint32_t leer_registro(t_registro_ref registro) {
 

@@ -11,10 +11,13 @@
 #include "scheduler_main.h"
 #include "planificadores/planificador_largo_plazo.h"
 #include "planificadores/planificador_corto_plazo.h"
+#include "planificadores/planificador_mediano_plazo.h"
 #include "conexiones_scheduler/conexion_con_cpu.h"
 #include "conexiones_scheduler/conexion_con_io.h"
+#include "conexiones_scheduler/conexion_con_memoria.h"
 #include "mutex_scheduler.h"
 #include "planificadores/cpu_scheduler.h"
+#include <stdbool.h>
 
 t_log* logger_scheduler;
 t_config* config_scheduler;
@@ -43,6 +46,17 @@ pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 
 int socket_cpu_global = -1;
 int socket_memoria_global = -1;
+int socket_memoria_notif = -1;
+pthread_mutex_t mutex_peticiones_memoria = PTHREAD_MUTEX_INITIALIZER;
+
+t_list *cola_susp_ready = NULL;
+t_list *cola_susp_block = NULL;
+pthread_mutex_t mutex_susp_ready = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_susp_block = PTHREAD_MUTEX_INITIALIZER;
+
+int suspension_timeout = 0;
+bool queue_preemption = false;
+volatile bool compactacion_en_curso = false;
 
 void* hilo_atender_conexiones(void* arg);
 
@@ -66,6 +80,10 @@ void inicializar_planificadores(void) {
             list_add(colas_multinivel, nueva_cola);
             i++;
         }
+        for (int i = 0; i < list_size(colas_multinivel); i++) {
+             t_cola_multinivel* c = list_get(colas_multinivel, i); 
+             log_info(logger_scheduler, "Cola inicializada - Prioridad: %d, Algoritmo: [%s]", c->nivel_prioridad, c->algoritmo);
+              }
 
         log_info(logger_scheduler, "Planificador CMN inicializado con %d niveles de prioridad", i);
      } else {
@@ -88,6 +106,8 @@ int main(int argc, char* argv[]) {
     cola_ready = list_create();
     cola_exec  = list_create();
     cola_block = list_create();
+    cola_susp_ready = list_create();
+    cola_susp_block = list_create();
     lista_cpus = list_create();
 
     diccionario_mutex = dictionary_create();
@@ -98,6 +118,14 @@ int main(int argc, char* argv[]) {
     logger_scheduler = iniciar_logger("kernel_scheduler.log", "SCHEDULER", "INFO");
     config_scheduler = crear_config(argv[1]);
 
+    // Config de suspensión / preemption (con defaults si no están)
+    if (config_has_property(config_scheduler, "SUSPENSION_TIMEOUT"))
+        suspension_timeout = config_get_int_value(config_scheduler, "SUSPENSION_TIMEOUT");
+    else
+        suspension_timeout = 999999999;
+    if (config_has_property(config_scheduler, "QUEUE_PREEMPTION"))
+        queue_preemption = (strcmp(config_get_string_value(config_scheduler, "QUEUE_PREEMPTION"), "TRUE") == 0);
+
     char* ip_memoria = config_get_string_value(config_scheduler, "IP_MEMORIA");
     char* puerto_memoria = config_get_string_value(config_scheduler, "PUERTO_MEMORIA");
     char* puerto_escucha = config_get_string_value(config_scheduler, "PUERTO_ESCUCHA");
@@ -107,8 +135,19 @@ int main(int argc, char* argv[]) {
     int socket_memoria = socket_memoria_global;
     
     if (socket_memoria != -1) {
-        log_info(logger_scheduler, "Conectado a Kernel Memory");
+        log_info(logger_scheduler, "## Conectado a Kernel Memory");
         enviar_handshake(socket_memoria, MODULO_KERNEL_SCHEDULER);
+
+        // Segunda conexión: canal de notificaciones que inicia el KM
+        // (compactación, memoria nueva, memoria corrupta).
+        socket_memoria_notif = conectar_notificaciones_memoria(ip_memoria, puerto_memoria);
+        if (socket_memoria_notif != -1) {
+            int* fd = malloc(sizeof(int));
+            *fd = socket_memoria_notif;
+            pthread_t hilo_notif;
+            pthread_create(&hilo_notif, NULL, atender_notificaciones_memoria, fd);
+            pthread_detach(hilo_notif);
+        }
     }
 
     inicializar_planificadores();
@@ -128,8 +167,7 @@ int main(int argc, char* argv[]) {
     while(socket_cpu_global == -1) { usleep(100000); }
     sleep(1); // dar tiempo al hilo de la CPU
 
-    log_info(logger_scheduler, "proceso de prueba para testear");
-    t_proceso* p = crear_proceso(argv[2], 1, logger_scheduler);
+    t_proceso* p = crear_proceso(argv[2], 0, logger_scheduler);
     pthread_mutex_lock(&mutex_new);
     list_add(cola_new, p);
     pthread_mutex_unlock(&mutex_new);
@@ -160,6 +198,10 @@ void* hilo_atender_conexiones(void* arg) {
                 pthread_mutex_lock(&mutex_cpus);
                 list_add(lista_cpus, cpu);
                 pthread_mutex_unlock(&mutex_cpus);
+
+                // [FIX] Setear socket_cpu_global para destrabar el main, que
+                // espera a que haya al menos una CPU para arrancar la prueba.
+                if (socket_cpu_global == -1) socket_cpu_global = socket_cliente;
 
                 log_info(logger_scheduler, "## CPU %d Conectada", id_cpu);
                 pthread_cond_signal(&cond_corto_plazo); // por si había procesos esperando cpu

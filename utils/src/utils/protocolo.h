@@ -12,7 +12,8 @@ typedef enum {
     MODULO_MEMORY_STICK,
     MODULO_SWAP,
     MODULO_IO,
-    HANDSHAKE_INTERRUPT
+    HANDSHAKE_INTERRUPT,
+    HANDSHAKE_NOTIFICACIONES   // 2da conexión Scheduler->KM: sólo mensajes que inicia el KM
 } t_tipo_modulo;
 
 typedef enum {
@@ -51,7 +52,16 @@ typedef enum {
     COMPACTACION_FINALIZADA,
     DESALOJO_CONFIRMADO,
     PETICION_ESPACIO_LIBRE,
-    RESPUESTA_ESPACIO_LIBRE
+    RESPUESTA_ESPACIO_LIBRE,
+    // --- Entrega Final ---
+    NOTIFICAR_NUEVA_MEMORIA,     // KM -> Scheduler: se conectó un Memory Stick
+    NOTIFICAR_MEMORIA_CORRUPTA,  // KM -> Scheduler: se desconectó un Memory Stick (BSOD)
+    SUSPENDER_PROCESO,           // Scheduler -> KM: mover segmentos a SWAP
+    DESUSPENDER_PROCESO,         // Scheduler -> KM: restaurar segmentos desde SWAP
+    RESPUESTA_OK_DESUSPENSION,   // KM -> Scheduler: pudo des-suspender
+    RESPUESTA_ERROR_DESUSPENSION, // KM -> Scheduler: no hay espacio para des-suspender
+    SWAP_LIBERAR_BLOQUE,          // KM -> SWAP: marcar un bloque como libre
+    CONTINUAR_EJECUCION_CPU
 } t_op_code;
 
 typedef struct {
@@ -89,6 +99,16 @@ typedef struct {
     t_motivo_resultado_cpu motivo;
     char* path;      // para INIT_PROC
     int prioridad;   // para INIT_PROC
+    // --- IO ---
+    int tipo_io;             // IO_SLEEP / IO_STDIN / IO_STDOUT
+    uint32_t io_tiempo;      // SLEEP
+    uint32_t io_dir_logica;  // STDIN / STDOUT
+    uint32_t io_tamanio;     // STDIN / STDOUT
+    // --- MEM_ALLOC / MEM_FREE ---
+    int id_segmento;
+    uint32_t tam_segmento;
+    // --- MUTEX_* ---
+    char* nombre_mutex;
 } t_resultado;
 
 #endif

@@ -4,12 +4,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdbool.h>
+#include <pthread.h>
 #include <utils/utils.h>
+#include <utils/proceso.h>
 #include <stdint.h>
 #include <commons/log.h>
 #include <commons/config.h>
 #include <commons/collections/dictionary.h>
-#include <utils/utils.h>
 #include <utils/conexion.h>
 
 void* atender_conexion_cpu(void* arg);
@@ -33,9 +35,22 @@ extern t_config* config_scheduler;
 
 extern int socket_cpu_global;
 extern int socket_memoria_global;
+extern int socket_memoria_notif;         // 2da conexión al KM (notificaciones)
+extern pthread_mutex_t mutex_peticiones_memoria;  // serializa request-response al KM
+
+extern t_list* cola_susp_ready;
+extern t_list* cola_susp_block;
+extern pthread_mutex_t mutex_susp_ready;
+extern pthread_mutex_t mutex_susp_block;
+
+extern int suspension_timeout;
+extern bool queue_preemption;
 
 extern t_dictionary* diccionario_mutex;
 extern t_dictionary* diccionario_io;
+
+// Compactación: mientras está activa, el corto plazo no envía procesos.
+extern volatile bool compactacion_en_curso;
 
 typedef struct {
     int nivel_prioridad;

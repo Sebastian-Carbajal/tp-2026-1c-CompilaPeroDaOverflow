@@ -5,7 +5,10 @@
 #include "execute.h"
 #include "decode.h"
 #include "mmu.h"
+#include "contexto.h"
 #include "check_interrupt.h" 
+#include <utils/protocolo.h>
+#include <utils/serializacion.h>
 
 #include <stdbool.h>
 #include <string.h>
@@ -17,11 +20,22 @@ void ciclo_instruccion(int socket_kernel, int socket_memoria, int socket_memory_
 
     while(continua_ciclo_de_instruccion) {
 
+        // Interrupción: puede ser al PID en curso o un desalojo genérico (pid -1)
         if (hay_interrupcion && pid_interrumpido == pid) {
 
             log_info(logger, "## Interrupción recibida");
 
             hay_interrupcion = false;
+
+            // v1.1: al ser interrumpida, la CPU actualiza el contexto en el KM
+            // y devuelve el PID al KS con motivo de fin de quantum / desalojo.
+            t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
+            actualizar_contexto(socket_memoria, &ctx);
+
+            int motivo = FIN_QUANTUM;
+            enviar_datos(socket_kernel, &motivo, sizeof(int));
+            enviar_datos(socket_kernel, &pid, sizeof(int));
+            enviar_datos(socket_kernel, &id_cpu, sizeof(int));
 
             break;
         }

@@ -3,6 +3,9 @@
 #include <utils/proceso.h>
 #include "../planificadores/planificador_corto_plazo.h"
 #include "../planificadores/planificador_largo_plazo.h"
+#include "../planificadores/planificador_mediano_plazo.h"
+#include "../planificadores/cpu_scheduler.h"
+#include "conexion_con_memoria.h"
 #include "../mutex_scheduler.h"
 #include <pthread.h>
 #include <string.h>
@@ -31,14 +34,45 @@ t_resultado recibir_resultado_cpu(int socket) {
     recibir_datos(socket, &resultado.pid, sizeof(int));
     recibir_datos(socket, &resultado.id_cpu, sizeof(int));
 
-    if (resultado.motivo == INIT_PROC) {
-        recibir_datos(socket, &resultado.prioridad, sizeof(int));
-        
-        // Para strings, primero se suele mandar el tamaño y luego el string
-        int size_path;
-        recibir_datos(socket, &size_path, sizeof(int));
-        resultado.path = malloc(size_path);
-        recibir_datos(socket, resultado.path, size_path);
+    switch (resultado.motivo) {
+        case INIT_PROC: {
+            recibir_datos(socket, &resultado.prioridad, sizeof(int));
+            int size_path;
+            recibir_datos(socket, &size_path, sizeof(int));
+            resultado.path = malloc(size_path);
+            recibir_datos(socket, resultado.path, size_path);
+            break;
+        }
+        case IO_SOLICITADA: {
+            recibir_datos(socket, &resultado.tipo_io, sizeof(int));
+            if (resultado.tipo_io == IO_SLEEP) {
+                recibir_datos(socket, &resultado.io_tiempo, sizeof(uint32_t));
+            } else { // STDIN / STDOUT
+                recibir_datos(socket, &resultado.io_dir_logica, sizeof(uint32_t));
+                recibir_datos(socket, &resultado.io_tamanio, sizeof(uint32_t));
+            }
+            break;
+        }
+        case MEM_ALLOC: {
+            recibir_datos(socket, &resultado.id_segmento, sizeof(int));
+            recibir_datos(socket, &resultado.tam_segmento, sizeof(uint32_t));
+            break;
+        }
+        case MEM_FREE: {
+            recibir_datos(socket, &resultado.id_segmento, sizeof(int));
+            break;
+        }
+        case MUTEX_CREATE:
+        case MUTEX_LOCK:
+        case MUTEX_UNLOCK: {
+            int len;
+            recibir_datos(socket, &len, sizeof(int));
+            resultado.nombre_mutex = malloc(len);
+            recibir_datos(socket, resultado.nombre_mutex, len);
+            break;
+        }
+        default:
+            break;
     }
 
     return resultado;
@@ -66,18 +100,11 @@ void* atender_conexion_cpu(void* arg) {
             log_info(logger_scheduler, "## (%d) - Solicitó syscall: %s", resultado.pid, motivo_a_string(resultado.motivo));
         }
 
-        pthread_mutex_lock(&mutex_exec);
-        int pos = buscar_posicion(cola_exec, resultado.pid);
-        t_proceso* proceso = NULL;
-        if(pos != -1){
-            proceso = list_remove(cola_exec, pos);
-        }
-        pthread_mutex_unlock(&mutex_exec);
-
-        if(proceso == NULL && resultado.motivo != INIT_PROC) {
-            log_error(logger_scheduler, "Proceso %d no encontrado en EXEC", resultado.pid);
-            continue;
-        }
+        // [FIX] Bug B: NO sacar de EXEC acá. Cada case saca el proceso de EXEC
+        // cuando lo necesita (vía sacar_de_exec). Si lo sacábamos acá también,
+        // el segundo sacar_de_exec devolvía NULL y rompía fin de quantum/IO/exit.
+        // El único que NO está en EXEC es INIT_PROC (lo pide el proceso en EXEC,
+        // pero crea uno nuevo), así que ese case no llama a sacar_de_exec.
 
         switch (resultado.motivo) {
             case INIT_PROC: { 
@@ -87,6 +114,8 @@ void* atender_conexion_cpu(void* arg) {
                 pthread_mutex_unlock(&mutex_new);
 
                 pthread_cond_signal(&cond_largo_plazo); // despierta largo plazo
+                int respuesta_cpu = CONTINUAR_EJECUCION_CPU;
+                enviar_datos(socket_cliente, &respuesta_cpu, sizeof(int));
                 break;
             }
 
@@ -94,36 +123,78 @@ void* atender_conexion_cpu(void* arg) {
                 t_proceso* proceso = sacar_de_exec(resultado.pid);
                 if (proceso == NULL) break;
 
-                log_info(logger_scheduler, "## (%d) - Desalojado por fin de quantum", proceso->pid);
+                if (proceso->pid == preemption_pid_victima) {
+        log_info(logger_scheduler, "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d", 
+                 proceso->pid,                   
+                 proceso->prioridad,             
+                 preemption_pid_causante,        
+                 preemption_prio_causante);      
+        
+                 preemption_pid_victima = -1; 
+                } else {
+        log_info(logger_scheduler, "## (%d) - Desalojado por fin de quantum", proceso->pid);
+                }
 
                 cambiar_estado(proceso, READY, logger_scheduler);
 
-                pthread_mutex_lock(&mutex_ready);
-                list_add(cola_ready, proceso);
-                pthread_mutex_unlock(&mutex_ready);
+                agregar_a_cola_ready(proceso);
 
-                pthread_cond_signal(&cond_corto_plazo);
                 liberar_cpu(resultado.id_cpu);
                 break;
             }
 
             case MUTEX_CREATE:{
-                mutex_create(resultado.path);
+                t_proceso* proceso = sacar_de_exec(resultado.pid);
+                if (proceso == NULL) break;
+                mutex_create(resultado.nombre_mutex);
                 cambiar_estado(proceso, READY, logger_scheduler);
-                pthread_mutex_lock(&mutex_ready);
-                list_add(cola_ready, proceso);
-                pthread_mutex_unlock(&mutex_ready);
-                pthread_cond_signal(&cond_corto_plazo);
+                agregar_a_cola_ready(proceso);
+                liberar_cpu(resultado.id_cpu);
                 break;
             }
 
             case MUTEX_LOCK: {
-                mutex_lock(resultado.path, proceso);
+                t_proceso* proceso = sacar_de_exec(resultado.pid);
+                if (proceso == NULL) break;
+                mutex_lock(resultado.nombre_mutex, proceso);
+                liberar_cpu(resultado.id_cpu);
                 break;
             }
 
             case MUTEX_UNLOCK: {
-                mutex_unlock(resultado.path, proceso);
+                t_proceso* proceso = sacar_de_exec(resultado.pid);
+                if (proceso == NULL) break;
+                mutex_unlock(resultado.nombre_mutex, proceso);
+                liberar_cpu(resultado.id_cpu);
+                break;
+            }
+
+            case MEM_ALLOC: {
+                t_proceso* proceso = sacar_de_exec(resultado.pid);
+                if (proceso == NULL) break;
+                // El scheduler oficia de intermediario: pide al KM crear el segmento.
+                bool ok = crear_segmento_en_memoria(resultado.pid, resultado.id_segmento, resultado.tam_segmento);
+                if (!ok) {
+                    // El KM devolvió SEG_FAULT (sin espacio): finalizamos el Proceso.
+                    log_info(logger_scheduler, "## (%d) finalizó su ejecución con motivo de SEG_FAULT", proceso->pid);
+                    cambiar_estado(proceso, ESTADO_EXIT, logger_scheduler);
+                    finalizar_proceso_en_memoria(proceso->pid);
+                    liberar_cpu(resultado.id_cpu);
+                    break;
+                }
+                cambiar_estado(proceso, READY, logger_scheduler);
+                agregar_a_cola_ready(proceso);
+                liberar_cpu(resultado.id_cpu);
+                break;
+            }
+
+            case MEM_FREE: {
+                t_proceso* proceso = sacar_de_exec(resultado.pid);
+                if (proceso == NULL) break;
+                eliminar_segmento_en_memoria(resultado.pid, resultado.id_segmento);
+                cambiar_estado(proceso, READY, logger_scheduler);
+                agregar_a_cola_ready(proceso);
+                liberar_cpu(resultado.id_cpu);
                 break;
             }
 
@@ -132,19 +203,35 @@ void* atender_conexion_cpu(void* arg) {
                 if (proceso == NULL) break;
 
                 cambiar_estado(proceso, BLOCK, logger_scheduler);
-                
+
                 pthread_mutex_lock(&mutex_block);
                 list_add(cola_block, proceso);
                 pthread_mutex_unlock(&mutex_block);
                 liberar_cpu(resultado.id_cpu);
-                t_list* keys = dictionary_keys(diccionario_io);
-                if(!list_is_empty(keys)) {
-                    int socket_io = (int)(intptr_t)dictionary_get(diccionario_io, list_get(keys, 0));
-                    
-                    // aca debería crear el paquete
 
+                // Timer de suspensión: si sigue en BLOCK tras SUSPENSION_TIMEOUT,
+                // el mediano plazo lo suspende.
+                lanzar_timer_suspension(proceso->pid);
+
+                // Enviar la petición al módulo IO con los datos que mandó la CPU.
+                enviar_peticion_a_io(&resultado);
+                break;
+            }
+
+            case SEG_FAULT: {
+                t_proceso* proceso = sacar_de_exec(resultado.pid);
+                if (proceso == NULL) break;
+                log_info(logger_scheduler, "## (%d) finalizó su ejecución con motivo de SEG_FAULT", proceso->pid);
+                cambiar_estado(proceso, ESTADO_EXIT, logger_scheduler);
+                finalizar_proceso_en_memoria(proceso->pid);
+                liberar_cpu(resultado.id_cpu);
+                intentar_desuspender_procesos();
+
+                if (proceso->path != NULL) {
+                    free(proceso->path);
                 }
-                list_destroy(keys);
+                free(proceso);
+
                 break;
             }
 
@@ -154,11 +241,28 @@ void* atender_conexion_cpu(void* arg) {
                 
                 log_info(logger_scheduler, "## (%d) finalizó su ejecución con motivo de EXIT", proceso->pid);
                 cambiar_estado(proceso, ESTADO_EXIT, logger_scheduler);
+                // [FIX] Bug A: avisar al Kernel Memory que libere la memoria del Proceso.
+                finalizar_proceso_en_memoria(proceso->pid);
                 liberar_cpu(resultado.id_cpu);
+                //SI termina un proceso, que otros intenten entrar inmediatamanete
+                intentar_desuspender_procesos();
+
+                if (proceso->path != NULL) {
+                    free(proceso->path);
+                }
+                free(proceso);
+
                 break; 
             }
             default:
                 break;
+        }
+        
+        if (resultado.path != NULL) {
+            free(resultado.path);
+        }
+        if (resultado.nombre_mutex != NULL) {
+            free(resultado.nombre_mutex);
         }
     }
     return NULL;

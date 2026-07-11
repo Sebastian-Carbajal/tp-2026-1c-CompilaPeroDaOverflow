@@ -5,12 +5,17 @@
 #include <commons/collections/list.h>
 #include <utils/proceso.h>
 #include <utils/utils.h>
+#include "./conexiones_scheduler/conexion_con_cpu.h"
 
 typedef struct {
     char* nombre;
     int pid_tomador;
     t_list* cola_espera;
 } t_mutex;
+
+extern int preemption_pid_victima;
+extern int preemption_pid_causante;
+extern int preemption_prio_causante;
 
 void mutex_create(char* nombre);
 void mutex_lock(char* nombre, t_proceso* proceso);

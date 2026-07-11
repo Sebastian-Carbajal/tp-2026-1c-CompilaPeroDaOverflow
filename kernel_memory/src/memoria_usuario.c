@@ -105,11 +105,56 @@ int crear_segmento(t_list* tabla_segmentos, int id, uint32_t tamanio) {
     return 0;
 }
 
+// Agrega un hueco y lo fusiona con los huecos adyacentes si los hay.
+// Sin este merge, liberar dos segmentos contiguos deja dos huecos chicos
+// en vez de uno grande, y la memoria se fragmenta "falsamente".
 static void agregar_hueco_libre(uint32_t base, uint32_t tamanio) {
+    uint32_t nueva_base = base;
+    uint32_t nuevo_tamanio = tamanio;
+
+    // Buscar y absorber huecos adyacentes (antes y después)
+    bool fusiono = true;
+    while (fusiono) {
+        fusiono = false;
+        for (int i = 0; i < list_size(huecos_libres); i++) {
+            t_hueco* h = list_get(huecos_libres, i);
+            if (h->base + h->tamanio == nueva_base) {
+                // hueco inmediatamente anterior
+                nueva_base = h->base;
+                nuevo_tamanio += h->tamanio;
+                list_remove(huecos_libres, i);
+                free(h);
+                fusiono = true;
+                break;
+            }
+            if (nueva_base + nuevo_tamanio == h->base) {
+                // hueco inmediatamente posterior
+                nuevo_tamanio += h->tamanio;
+                list_remove(huecos_libres, i);
+                free(h);
+                fusiono = true;
+                break;
+            }
+        }
+    }
+
     t_hueco* nuevo = malloc(sizeof(t_hueco));
-    nuevo->base = base;
-    nuevo->tamanio = tamanio;
+    nuevo->base = nueva_base;
+    nuevo->tamanio = nuevo_tamanio;
     list_add(huecos_libres, nuevo);
+}
+
+// Reconstruye la lista de huecos dejando un único hueco desde 'base_libre'
+// hasta el final de la memoria. Se usa después de compactar: todos los
+// segmentos quedan contiguos al principio y lo demás es un solo hueco.
+void resetear_huecos_desde(uint32_t base_libre) {
+    list_clean_and_destroy_elements(huecos_libres, free);
+    if (base_libre < tamanio_total) {
+        t_hueco* h = malloc(sizeof(t_hueco));
+        h->base = base_libre;
+        h->tamanio = tamanio_total - base_libre;
+        list_add(huecos_libres, h);
+    }
 }
 
 void eliminar_segmento(t_list* tabla_segmentos, int id) {

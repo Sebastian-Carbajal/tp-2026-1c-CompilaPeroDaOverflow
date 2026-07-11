@@ -10,7 +10,8 @@ void crear_proceso_en_memoria(t_proceso* proceso) {
         log_error(logger_scheduler, "No hay conexión con Kernel Memory para crear proceso %d", proceso->pid);
         return;
     }
-    
+
+    pthread_mutex_lock(&mutex_peticiones_memoria);
     t_paquete* paquete = crear_paquete(CREAR_PROCESO);
     agregar_a_paquete(paquete, &proceso->pid, sizeof(int));
     int path_len = strlen(proceso->path) + 1;
@@ -18,7 +19,12 @@ void crear_proceso_en_memoria(t_proceso* proceso) {
     agregar_a_paquete(paquete, proceso->path, path_len);
     enviar_paquete(paquete, socket_memoria_global);
     eliminar_paquete(paquete);
-    
+
+    // Leer la respuesta OK del KM (si no, descuadra la próxima petición)
+    recibir_operacion(socket_memoria_global);
+    int size; void* b = recibir_buffer(&size, socket_memoria_global); free(b);
+    pthread_mutex_unlock(&mutex_peticiones_memoria);
+
     log_info(logger_scheduler, "Proceso %d enviado a Kernel Memory con path: %s", proceso->pid, proceso->path);
 }
 
