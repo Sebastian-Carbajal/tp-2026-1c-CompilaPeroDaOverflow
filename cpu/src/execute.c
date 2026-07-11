@@ -366,17 +366,13 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             return false;
         }
 
-
         case INST_DESCONOCIDA:{
-
             log_error(logger, "Instruccion desconocida: %s", instruccion->nombre);
-
             return false;
+        }
     }
-
     return false;
 }
-        }
 
 static uint32_t leer_registro(t_registro_ref registro) {
 
