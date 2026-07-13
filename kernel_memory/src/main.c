@@ -899,18 +899,11 @@ void* atender_scheduler(void* arg) {
                 int size;
                 void* buffer = recibir_buffer(&size, fd_scheduler);
                 int offset = 0, pid;
-                uint32_t dir_logica, tamanio;
+                uint32_t dir_fisica, tamanio;
                 memcpy(&pid, (char*)buffer + offset, sizeof(int)); offset += sizeof(int);
-                memcpy(&dir_logica, (char*)buffer + offset, sizeof(uint32_t)); offset += sizeof(uint32_t);
+                memcpy(&dir_fisica, (char*)buffer + offset, sizeof(uint32_t)); offset += sizeof(uint32_t);
                 memcpy(&tamanio, (char*)buffer + offset, sizeof(uint32_t));
                 free(buffer);
-
-                t_proceso_memoria* proc = buscar_proceso(pid);
-                uint32_t dir_fisica;
-                if (proc == NULL || traducir_direccion(proc, dir_logica, tamanio, &dir_fisica) == -1) {
-                    enviar_respuesta_ok_paquete(fd_scheduler, RESPUESTA_SEG_FAULT);
-                    break;
-                }
 
                 pthread_mutex_lock(&mutex_memoria);
                 void* datos = leer_de_sticks(dir_fisica, tamanio);
@@ -929,21 +922,13 @@ void* atender_scheduler(void* arg) {
                 int size;
                 void* buffer = recibir_buffer(&size, fd_scheduler);
                 int offset = 0, pid;
-                uint32_t dir_logica, tamanio;
+                uint32_t dir_fisica, tamanio;
                 memcpy(&pid, (char*)buffer + offset, sizeof(int)); offset += sizeof(int);
-                memcpy(&dir_logica, (char*)buffer + offset, sizeof(uint32_t)); offset += sizeof(uint32_t);
+                memcpy(&dir_fisica, (char*)buffer + offset, sizeof(uint32_t)); offset += sizeof(uint32_t);
                 memcpy(&tamanio, (char*)buffer + offset, sizeof(uint32_t)); offset += sizeof(uint32_t);
                 void* datos = malloc(tamanio);
                 memcpy(datos, (char*)buffer + offset, tamanio);
                 free(buffer);
-
-                t_proceso_memoria* proc = buscar_proceso(pid);
-                uint32_t dir_fisica;
-                if (proc == NULL || traducir_direccion(proc, dir_logica, tamanio, &dir_fisica) == -1) {
-                    free(datos);
-                    enviar_respuesta_ok_paquete(fd_scheduler, RESPUESTA_SEG_FAULT);
-                    break;
-                }
 
                 pthread_mutex_lock(&mutex_memoria);
                 escribir_en_sticks(dir_fisica, datos, tamanio);
@@ -1082,12 +1067,6 @@ void* esperar_conexiones(void* arg) {
                 pthread_detach(hilo);
                 break;
 
-            case MODULO_IO:
-                log_info(logger, "## IO Conectada");
-                enviar_handshake_ok(socket_cliente);
-                pthread_create(&hilo, NULL, atender_cpu, fd_para_hilo);
-                pthread_detach(hilo);
-                break;
 
             default:
                 log_error(logger, "Handshake desconocido, cerrando conexión");

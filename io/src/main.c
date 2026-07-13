@@ -17,9 +17,6 @@ char* puerto;
 char* nivel_log;
 int punto_conexion_kernel;
 
-char* ip_memory;
-char* port_memory;
-int memory_conection;
 
 
 int main(int argc, char* argv[]) {
@@ -37,9 +34,6 @@ int main(int argc, char* argv[]) {
     puerto = config_get_string_value(io_config, "PUERTO_KERNEL");
     nivel_log = config_get_string_value(io_config, "LOG_LEVEL");
 
-    // Configurar datos de salida sobre Memoria
-    ip_memory = config_get_string_value(io_config, "IP_MEMORIA");
-    port_memory = config_get_string_value(io_config, "PUERTO_MEMORIA");
 
     io_logger = iniciar_logger("io.log", "IO", nivel_log);
 
@@ -50,10 +44,8 @@ int main(int argc, char* argv[]) {
 
     // Funcion crear_conexion con Kernel Schedule
     punto_conexion_kernel = crear_conexion(ip, puerto, io_logger); 
-    // Funcion crear_conexion con Memoria
-    memory_conection = crear_conexion(ip_memory, port_memory, io_logger);
     
-    if(punto_conexion_kernel == -1 || memory_conection == -1){
+    if(punto_conexion_kernel == -1){
         log_info(io_logger, "Fallo al conectar con los servidores");
         return EXIT_FAILURE;
     }
@@ -70,9 +62,6 @@ int main(int argc, char* argv[]) {
         else                                     tipo_io = IO_SLEEP;
         enviar_datos(punto_conexion_kernel, &tipo_io, sizeof(int));
 
-        // Retorno del handshake enviado a memoria
-        enviar_handshake(memory_conection, MODULO_IO);
-        log_info(io_logger, "Handshake enviado a memoria");
 
         int kernel_conectado = 1;
 
@@ -105,6 +94,7 @@ int main(int argc, char* argv[]) {
                     log_info(io_logger, "## PID: %d - Fin de IO", pid);
                     
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION);
+                    agregar_a_paquete(paquete_ok, &pid, sizeof(int));
                     enviar_paquete(paquete_ok, punto_conexion_kernel);
                     
                     eliminar_paquete(paquete_ok);
@@ -148,12 +138,12 @@ int main(int argc, char* argv[]) {
                     agregar_a_paquete(peticion_escritura, &tamanio_lectura, sizeof(int));
                     agregar_a_paquete(peticion_escritura, buffer_a_escribir, tamanio_lectura);
 
-                    enviar_paquete(peticion_escritura, memory_conection);
+                    enviar_paquete(peticion_escritura, punto_conexion_kernel);
                     eliminar_paquete(peticion_escritura);
                     free(buffer_a_escribir);
 
                     // Esperar a que memoria confirme la escritura
-                    t_op_code ok_memoria = recibir_operacion(memory_conection);
+                    t_op_code ok_memoria = recibir_operacion(punto_conexion_kernel);
 
                     // En caso de que la memoria pase por un crasheo
                         if(ok_memoria == (t_op_code)-1){
@@ -168,7 +158,7 @@ int main(int argc, char* argv[]) {
                             log_info(io_logger, "Memoria confirmó la escritura.");
 
                             int size_basura;
-                            void* basura = recibir_buffer(&size_basura, memory_conection); 
+                            void* basura = recibir_buffer(&size_basura, punto_conexion_kernel); 
                             free(basura);
                             
                         } else {
@@ -181,7 +171,8 @@ int main(int argc, char* argv[]) {
 
                     log_info(io_logger, "## PID: %d - Fin de IO", pid);
 
-                    t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION); 
+                    t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION);
+                    agregar_a_paquete(paquete_ok, &pid, sizeof(int)); 
                     enviar_paquete(paquete_ok, punto_conexion_kernel);
 
                     eliminar_paquete(paquete_ok);
@@ -218,11 +209,11 @@ int main(int argc, char* argv[]) {
                     agregar_a_paquete(peticion_lectura, &direccion_fisica, sizeof(uint32_t));
                     agregar_a_paquete(peticion_lectura, &tamanio_a_imprimir, sizeof(int));
 
-                    enviar_paquete(peticion_lectura, memory_conection);
+                    enviar_paquete(peticion_lectura, punto_conexion_kernel);
                     eliminar_paquete(peticion_lectura);
 
                     // Esperar la respuesta con el contenido leído
-                    t_op_code ok_memoria = recibir_operacion(memory_conection);
+                    t_op_code ok_memoria = recibir_operacion(punto_conexion_kernel);
 
                     // En caso de que la memoria pase por un crasheo 
                         if (ok_memoria == (t_op_code)-1) {
@@ -233,7 +224,7 @@ int main(int argc, char* argv[]) {
 
                         if(ok_memoria == RESPUESTA_TEXTO_MEMORIA){
                             int tamanio_texto;
-                            void* texto_memoria = recibir_buffer(&tamanio_texto, memory_conection);
+                            void* texto_memoria = recibir_buffer(&tamanio_texto, punto_conexion_kernel);
                             char* texto = malloc(tamanio_texto + 1);
                             memcpy(texto, texto_memoria, tamanio_texto);
                             texto[tamanio_texto] = '\0';
@@ -257,6 +248,7 @@ int main(int argc, char* argv[]) {
                     log_info(io_logger, "## PID: %d - Fin de IO", pid);
 
                     t_paquete* paquete_ok = crear_paquete(IO_FIN_OPERACION); 
+                    agregar_a_paquete(paquete_ok, &pid, sizeof(int));
                     enviar_paquete(paquete_ok, punto_conexion_kernel);
 
                     eliminar_paquete(paquete_ok);

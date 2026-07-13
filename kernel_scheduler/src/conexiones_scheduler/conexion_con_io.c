@@ -29,13 +29,24 @@ void* atender_conexion_io(void* arg) {
 
         if (operacion == IO_FIN_OPERACION) {
             // Consumir el buffer del paquete de fin
-            int size; void* b = recibir_buffer(&size, socket_io); free(b);
+            int size; 
+            void* b = recibir_buffer(&size, socket_io); 
+            int pid_terminado;
+            memcpy(&pid_terminado, b, sizeof(int));
+            free(b);
 
-            // El fin de IO nos dice qué PID terminó. Como el módulo IO original
-            // no manda el PID, tomamos el primero de BLOCK (modelo 1-a-1 de IO).
-            // Si el proceso estaba suspendido, está en SUSP.BLOCK.
+            t_proceso* proceso = NULL;
+
+            // El modulo IO nos tiene que mandar el PID para poder sacar ESE proceso dle block
+            //antes sacaba el primero
             pthread_mutex_lock(&mutex_block);
-            t_proceso* proceso = list_is_empty(cola_block) ? NULL : list_remove(cola_block, 0);
+            for(int i = 0; i < list_size(cola_block); i++) {
+                t_proceso* p = list_get(cola_block, i);
+                if(p->pid == pid_terminado) {
+                    proceso = list_remove(cola_block, i);
+                    break;
+                }
+            }
             pthread_mutex_unlock(&mutex_block);
 
             if (proceso != NULL) {
@@ -46,8 +57,15 @@ void* atender_conexion_io(void* arg) {
                 pthread_cond_signal(&cond_corto_plazo);
             } else {
                 // No estaba en BLOCK: estaba suspendido (SUSP.BLOCK) -> SUSP.READY
+                t_proceso* susp = NULL;
                 pthread_mutex_lock(&mutex_susp_block);
-                t_proceso* susp = list_is_empty(cola_susp_block) ? NULL : list_remove(cola_susp_block, 0);
+                for(int i = 0; i < list_size(cola_susp_block); i++) {
+                    t_proceso* p = list_get(cola_susp_block, i);
+                    if(p->pid == pid_terminado) {
+                        susp = list_remove(cola_susp_block, i);
+                        break;
+                    }
+                }
                 pthread_mutex_unlock(&mutex_susp_block);
                 if (susp != NULL) {
                     log_info(logger_scheduler, "## (%d) finalizó IO y pasa a READY / SUSP. READY", susp->pid);
@@ -60,6 +78,58 @@ void* atender_conexion_io(void* arg) {
                     intentar_desuspender_procesos();
                 }
             }
+        }
+        else if (operacion == PETICION_LECTURA_A_MEMORIA) {
+            int size;
+            void* buffer = recibir_buffer(&size, socket_io);
+
+            pthread_mutex_lock(&mutex_peticiones_memoria);
+            
+            t_paquete* paquete = crear_paquete(PETICION_LECTURA_A_MEMORIA);
+            agregar_a_paquete(paquete, buffer, size);
+            enviar_paquete(paquete, socket_memoria_global);
+            eliminar_paquete(paquete);
+
+            t_op_code op_mem = recibir_operacion(socket_memoria_global);
+            if (op_mem == RESPUESTA_TEXTO_MEMORIA) {
+                int size_resp;
+                void* buf_resp = recibir_buffer(&size_resp, socket_memoria_global);
+                // Reenviamos a IO
+                t_paquete* paq_resp = crear_paquete(RESPUESTA_TEXTO_MEMORIA);
+                agregar_a_paquete(paq_resp, buf_resp, size_resp);
+                enviar_paquete(paq_resp, socket_io);
+                eliminar_paquete(paq_resp);
+                free(buf_resp);
+            } else {
+                int size_basura; 
+                void* basura = recibir_buffer(&size_basura, socket_memoria_global); 
+                free(basura);
+                enviar_respuesta_ok_paquete(socket_io, op_mem);
+            }
+            pthread_mutex_unlock(&mutex_peticiones_memoria);
+            free(buffer);
+        }
+        else if (operacion == PETICION_ESCRITURA_A_MEMORIA) {
+            int size;
+            void* buffer = recibir_buffer(&size, socket_io);
+
+            pthread_mutex_lock(&mutex_peticiones_memoria);
+            
+            // Reenviamos a memoria
+            t_paquete* paquete = crear_paquete(PETICION_ESCRITURA_A_MEMORIA);
+            agregar_a_paquete(paquete, buffer, size);
+            enviar_paquete(paquete, socket_memoria_global);
+            eliminar_paquete(paquete);
+
+            // Esperamos el OK de memoria y se lo reenviamos a IO
+            t_op_code op_mem = recibir_operacion(socket_memoria_global);
+            int size_basura; 
+            void* basura = recibir_buffer(&size_basura, socket_memoria_global); 
+            free(basura);
+            enviar_respuesta_ok_paquete(socket_io, op_mem);
+            
+            pthread_mutex_unlock(&mutex_peticiones_memoria);
+            free(buffer);
         }
     }
     return NULL;
