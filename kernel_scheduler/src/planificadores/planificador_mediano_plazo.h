@@ -5,7 +5,7 @@
 
 // Timer de suspensión: si el proceso sigue en BLOCK tras SUSPENSION_TIMEOUT,
 // se lo mueve a SUSP.BLOCK y se suspende su memoria en el KM.
-void lanzar_timer_suspension(int pid);
+void lanzar_timer_suspension(int pid, int id_bloqueo);
 
 // Recorre los suspendidos por prioridad (y a igual prioridad, el que lleva
 // más tiempo suspendido) y des-suspende los que entren sin compactar.

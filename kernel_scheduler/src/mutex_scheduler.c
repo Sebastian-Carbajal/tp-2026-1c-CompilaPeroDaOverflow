@@ -33,7 +33,7 @@ void mutex_lock(char* nombre, t_proceso* proceso){
     // mutex ocupado
     cambiar_estado(proceso, BLOCK, logger_scheduler);
     list_add(mutex->cola_espera, proceso);
-    lanzar_timer_suspension(proceso->pid);
+    lanzar_timer_suspension(proceso->pid, proceso->id_bloqueo);
 
     // Si el algoritmo es CMN, se corta
     if (strcmp(algoritmo_global, "CMN") != 0) return;

@@ -204,6 +204,8 @@ void* atender_conexion_cpu(void* arg) {
 
                 cambiar_estado(proceso, BLOCK, logger_scheduler);
 
+                proceso->id_bloqueo++;
+
                 pthread_mutex_lock(&mutex_block);
                 list_add(cola_block, proceso);
                 pthread_mutex_unlock(&mutex_block);
@@ -211,7 +213,7 @@ void* atender_conexion_cpu(void* arg) {
 
                 // Timer de suspensión: si sigue en BLOCK tras SUSPENSION_TIMEOUT,
                 // el mediano plazo lo suspende.
-                lanzar_timer_suspension(proceso->pid);
+                lanzar_timer_suspension(proceso->pid, proceso->id_bloqueo);
 
                 t_peticion_io* peticion = malloc(sizeof(t_peticion_io));
                 peticion->proceso = proceso;

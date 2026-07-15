@@ -21,39 +21,55 @@ static long long ahora_ms(void) {
 // SUSPENSIÓN: por cada proceso que entra a BLOCK se lanza este timer.
 // ---------------------------------------------------------------------------
 
-typedef struct { int pid; } t_args_susp;
+typedef struct { 
+    int pid; 
+    int id_bloqueo;
+    } t_args_susp;
 
 static void* timer_suspension(void* arg) {
     t_args_susp* a = (t_args_susp*) arg;
     int pid = a->pid;
+    int id_bloqueo_esperado = a->id_bloqueo;
     free(a);
 
     usleep(suspension_timeout * 1000);
 
+    t_proceso* proceso_a_suspender = NULL;
+
     // ¿Sigue en BLOCK? Si sí, suspenderlo.
     pthread_mutex_lock(&mutex_block);
     int pos = buscar_posicion(cola_block, pid);
-    t_proceso* proceso = (pos != -1) ? list_remove(cola_block, pos) : NULL;
+    if (pos != -1) {
+        // Miramos quien esta en esa posicion sin sacarlo todavía
+        t_proceso* p = list_get(cola_block, pos);
+        
+        if (p->id_bloqueo == id_bloqueo_esperado) {
+            // Recien aca lo sacamos, porque confirmamos que es el bloqueo original
+            proceso_a_suspender = list_remove(cola_block, pos);
+        }
+    }
+
     pthread_mutex_unlock(&mutex_block);
 
-    if (proceso == NULL) return NULL; // ya salió de BLOCK (terminó su IO)
+    if (proceso_a_suspender == NULL) return NULL; // ya salió de BLOCK (terminó su IO)
 
     // Suspender su memoria (segmentos -> SWAP) en el KM
-    suspender_proceso_en_memoria(proceso->pid);
+    suspender_proceso_en_memoria(proceso_a_suspender->pid);
 
-    cambiar_estado(proceso, SUSP_BLOCK, logger_scheduler);
-    proceso->timestamp_suspension = ahora_ms();
+    cambiar_estado(proceso_a_suspender, SUSP_BLOCK, logger_scheduler);
+    proceso_a_suspender->timestamp_suspension = ahora_ms();
 
     pthread_mutex_lock(&mutex_susp_block);
-    list_add(cola_susp_block, proceso);
+    list_add(cola_susp_block, proceso_a_suspender);
     pthread_mutex_unlock(&mutex_susp_block);
 
     return NULL;
 }
 
-void lanzar_timer_suspension(int pid) {
+void lanzar_timer_suspension(int pid, int id_bloqueo) {
     t_args_susp* a = malloc(sizeof(t_args_susp));
     a->pid = pid;
+    a->id_bloqueo = id_bloqueo;
     pthread_t hilo;
     pthread_create(&hilo, NULL, timer_suspension, a);
     pthread_detach(hilo);
