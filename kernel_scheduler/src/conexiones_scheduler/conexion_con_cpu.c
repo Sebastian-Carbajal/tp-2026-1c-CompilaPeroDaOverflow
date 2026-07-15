@@ -213,8 +213,40 @@ void* atender_conexion_cpu(void* arg) {
                 // el mediano plazo lo suspende.
                 lanzar_timer_suspension(proceso->pid);
 
-                // Enviar la petición al módulo IO con los datos que mandó la CPU.
-                enviar_peticion_a_io(&resultado);
+                t_peticion_io* peticion = malloc(sizeof(t_peticion_io));
+                peticion->proceso = proceso;
+                peticion->operacion_io = resultado; 
+
+                if (resultado.tipo_io == IO_STDIN) {
+                    pthread_mutex_lock(&mutex_stdin);
+                    list_add(cola_stdin, peticion);
+                    if (!stdin_ocupado) {
+                        stdin_ocupado = true;
+                        t_peticion_io* pet_a_enviar = list_get(cola_stdin, 0);
+                        enviar_peticion_a_io(&(pet_a_enviar->operacion_io));
+                    }
+                    pthread_mutex_unlock(&mutex_stdin);
+                } 
+                else if (resultado.tipo_io == IO_STDOUT) {
+                    pthread_mutex_lock(&mutex_stdout);
+                    list_add(cola_stdout, peticion);
+                    if (!stdout_ocupado) {
+                        stdout_ocupado = true;
+                        t_peticion_io* pet_a_enviar = list_get(cola_stdout, 0);
+                        enviar_peticion_a_io(&(pet_a_enviar->operacion_io));
+                    }
+                    pthread_mutex_unlock(&mutex_stdout);
+                } 
+                else if (resultado.tipo_io == IO_SLEEP) {
+                    pthread_mutex_lock(&mutex_sleep);
+                    list_add(cola_sleep, peticion);
+                    if (!sleep_ocupado) {
+                        sleep_ocupado = true;
+                        t_peticion_io* pet_a_enviar = list_get(cola_sleep, 0);
+                        enviar_peticion_a_io(&(pet_a_enviar->operacion_io));
+                    }
+                    pthread_mutex_unlock(&mutex_sleep);
+                }
                 break;
             }
 

@@ -78,6 +78,48 @@ void* atender_conexion_io(void* arg) {
                     intentar_desuspender_procesos();
                 }
             }
+            if (tipo_io == IO_STDIN) {
+                pthread_mutex_lock(&mutex_stdin);
+                if (!list_is_empty(cola_stdin)) {
+                    t_peticion_io* pet_terminada = list_remove(cola_stdin, 0);
+                    free(pet_terminada); // NO MÁS MEMORY LEAKS
+                }
+                if (!list_is_empty(cola_stdin)) {
+                    t_peticion_io* pet_siguiente = list_get(cola_stdin, 0);
+                    enviar_peticion_a_io(&(pet_siguiente->operacion_io));
+                } else {
+                    stdin_ocupado = false;
+                }
+                pthread_mutex_unlock(&mutex_stdin);
+            } 
+            else if (tipo_io == IO_STDOUT) {
+                pthread_mutex_lock(&mutex_stdout);
+                if (!list_is_empty(cola_stdout)) {
+                    t_peticion_io* pet_terminada = list_remove(cola_stdout, 0);
+                    free(pet_terminada);
+                }
+                if (!list_is_empty(cola_stdout)) {
+                    t_peticion_io* pet_siguiente = list_get(cola_stdout, 0);
+                    enviar_peticion_a_io(&(pet_siguiente->operacion_io));
+                } else {
+                    stdout_ocupado = false;
+                }
+                pthread_mutex_unlock(&mutex_stdout);
+            } 
+            else if (tipo_io == IO_SLEEP) {
+                pthread_mutex_lock(&mutex_sleep);
+                if (!list_is_empty(cola_sleep)) {
+                    t_peticion_io* pet_terminada = list_remove(cola_sleep, 0);
+                    free(pet_terminada);
+                }
+                if (!list_is_empty(cola_sleep)) {
+                    t_peticion_io* pet_siguiente = list_get(cola_sleep, 0);
+                    enviar_peticion_a_io(&(pet_siguiente->operacion_io));
+                } else {
+                    sleep_ocupado = false;
+                }
+                pthread_mutex_unlock(&mutex_sleep);
+            }
         }
         else if (operacion == PETICION_LECTURA_A_MEMORIA) {
             int size;

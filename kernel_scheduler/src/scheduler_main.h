@@ -66,4 +66,20 @@ extern t_list* lista_cpus;
 extern pthread_mutex_t mutex_cpus;
 void inicializar_planificadores(void);
 
+typedef struct {
+    t_proceso* proceso;
+    t_resultado operacion_io; 
+} t_peticion_io;
+
+extern t_list* cola_stdin;
+extern t_list* cola_stdout;
+extern t_list* cola_sleep;
+
+extern bool stdin_ocupado;
+extern bool stdout_ocupado;
+extern bool sleep_ocupado;
+
+extern pthread_mutex_t mutex_stdin;
+extern pthread_mutex_t mutex_stdout;
+extern pthread_mutex_t mutex_sleep;
 #endif

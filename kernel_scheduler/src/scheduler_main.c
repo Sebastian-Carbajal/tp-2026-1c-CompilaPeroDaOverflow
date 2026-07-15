@@ -27,6 +27,9 @@ t_list *cola_exec  = NULL;
 t_list *cola_block = NULL;
 t_list *colas_multinivel = NULL;
 t_list* lista_cpus = NULL;
+t_list *cola_stdin = NULL;
+t_list *cola_stdout = NULL;
+t_list *cola_sleep = NULL;
 
 
 char* algoritmo_global = NULL;
@@ -42,6 +45,9 @@ pthread_mutex_t mutex_block = PTHREAD_MUTEX_INITIALIZER;
 pthread_cond_t  cond_largo_plazo = PTHREAD_COND_INITIALIZER;
 pthread_cond_t  cond_corto_plazo = PTHREAD_COND_INITIALIZER;
 pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_stdout = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_stdin = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_sleep = PTHREAD_MUTEX_INITIALIZER;
 
 
 int socket_cpu_global = -1;
@@ -57,6 +63,9 @@ pthread_mutex_t mutex_susp_block = PTHREAD_MUTEX_INITIALIZER;
 int suspension_timeout = 0;
 bool queue_preemption = false;
 volatile bool compactacion_en_curso = false;
+bool stdin_ocupado = false;
+bool stdout_ocupado = false;
+bool sleep_ocupado = false;
 
 void* hilo_atender_conexiones(void* arg);
 
@@ -109,6 +118,10 @@ int main(int argc, char* argv[]) {
     cola_susp_ready = list_create();
     cola_susp_block = list_create();
     lista_cpus = list_create();
+    cola_stdin = list_create();
+    cola_stdout = list_create();
+    cola_sleep = list_create();
+
 
     diccionario_mutex = dictionary_create();
     diccionario_io = dictionary_create();
