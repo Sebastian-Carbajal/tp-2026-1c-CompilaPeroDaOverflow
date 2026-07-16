@@ -4,6 +4,11 @@
 #include "../mutex_scheduler.h"
 #include <pthread.h>
 
+void* hilo_wrapper_desuspender(void* arg) {
+    intentar_desuspender_procesos();
+    return NULL;
+}
+
 void* atender_conexion_io(void* arg) {
     int socket_io = *(int*)arg;
     free(arg);
@@ -75,7 +80,9 @@ void* atender_conexion_io(void* arg) {
                     pthread_mutex_unlock(&mutex_susp_ready);
                     // El proceso terminó su IO estando suspendido: su memoria ya se
                     // liberó al suspenderlo, así que intentamos des-suspenderlo ya.
-                    intentar_desuspender_procesos();
+                    pthread_t hilo_desuspension;
+                    pthread_create(&hilo_desuspension, NULL, hilo_wrapper_desuspender, NULL);
+                    pthread_detach(hilo_desuspension);
                 }
             }
             if (tipo_io == IO_STDIN) {

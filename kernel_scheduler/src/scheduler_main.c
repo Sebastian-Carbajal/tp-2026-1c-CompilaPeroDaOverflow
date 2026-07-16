@@ -89,6 +89,9 @@ void inicializar_planificadores(void) {
             list_add(colas_multinivel, nueva_cola);
             i++;
         }
+
+        string_array_destroy(algoritmos_config);
+        
         for (int i = 0; i < list_size(colas_multinivel); i++) {
              t_cola_multinivel* c = list_get(colas_multinivel, i); 
              log_info(logger_scheduler, "Cola inicializada - Prioridad: %d, Algoritmo: [%s]", c->nivel_prioridad, c->algoritmo);

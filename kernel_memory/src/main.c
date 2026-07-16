@@ -3,6 +3,7 @@
 #include <string.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <signal.h>
 #include <commons/log.h>
 #include <commons/config.h>
 #include <commons/collections/list.h>
@@ -107,6 +108,24 @@ char* obtener_instruccion(int pid, uint32_t pc) {
     return list_get(proc->instrucciones, pc);
 }
 
+void disparar_bsod(int socket_caido) {
+    log_error(logger, "## Blue Screen of Death (BSOD) - Conexión perdida con el hardware en socket %d", socket_caido);
+    
+    
+    pthread_mutex_lock(&mutex_scheduler);
+    if (socket_scheduler_notif != -1) {
+        enviar_respuesta_ok_paquete(socket_scheduler_notif, NOTIFICAR_MEMORIA_CORRUPTA);
+    }
+    pthread_mutex_unlock(&mutex_scheduler);
+    
+    // Le damos una fracción de segundo para asegurar que el paquete 
+    // viaje por la red antes de clavar el exit()
+    usleep(50000); 
+    
+    
+    exit(EXIT_FAILURE); 
+}
+
 // --- Operaciones sobre Memory Sticks ---
 
 // Escribe 'tamanio' bytes desde 'datos' a la direccion fisica global.
@@ -139,6 +158,11 @@ int escribir_en_sticks(uint32_t direccion_fisica, void* datos, uint32_t tamanio)
         eliminar_paquete(paquete);
 
         t_op_code resp = recibir_operacion(socket_stick);
+
+        if (resp == (t_op_code)-1) {
+            disparar_bsod(socket_stick);
+        }
+
         int size_resp;
         void* buffer_resp = recibir_buffer(&size_resp, socket_stick);
         if (buffer_resp != NULL) free(buffer_resp);
@@ -177,6 +201,12 @@ void* leer_de_sticks(uint32_t direccion_fisica, uint32_t tamanio) {
         eliminar_paquete(paquete);
 
         t_op_code resp = recibir_operacion(socket_stick);
+
+        if (resp == (t_op_code)-1) {
+            free(resultado); 
+            disparar_bsod(socket_stick);
+        }
+
         int size;
         void* buffer = recibir_buffer(&size, socket_stick);
 
@@ -1081,6 +1111,7 @@ void* esperar_conexiones(void* arg) {
 // --- Main ---
 
 int main(int argc, char* argv[]) {
+    signal(SIGPIPE, SIG_IGN);
     if (argc < 2) {
         printf("Uso: ./bin/kernel_memory [Archivo Config]\n");
         return EXIT_FAILURE;
