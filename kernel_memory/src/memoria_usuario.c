@@ -20,6 +20,45 @@ t_list* obtener_memory_sticks(void) {
     return memory_sticks;
 }
 
+// Agrega un hueco y lo fusiona con los huecos adyacentes si los hay.
+// Sin este merge, liberar dos segmentos contiguos deja dos huecos chicos
+// en vez de uno grande, y la memoria se fragmenta "falsamente".
+static void agregar_hueco_libre(uint32_t base, uint32_t tamanio) {
+    uint32_t nueva_base = base;
+    uint32_t nuevo_tamanio = tamanio;
+
+    // Buscar y absorber huecos adyacentes (antes y después)
+    bool fusiono = true;
+    while (fusiono) {
+        fusiono = false;
+        for (int i = 0; i < list_size(huecos_libres); i++) {
+            t_hueco* h = list_get(huecos_libres, i);
+            if (h->base + h->tamanio == nueva_base) {
+                // hueco inmediatamente anterior
+                nueva_base = h->base;
+                nuevo_tamanio += h->tamanio;
+                list_remove(huecos_libres, i);
+                free(h);
+                fusiono = true;
+                break;
+            }
+            if (nueva_base + nuevo_tamanio == h->base) {
+                // hueco inmediatamente posterior
+                nuevo_tamanio += h->tamanio;
+                list_remove(huecos_libres, i);
+                free(h);
+                fusiono = true;
+                break;
+            }
+        }
+    }
+
+    t_hueco* nuevo = malloc(sizeof(t_hueco));
+    nuevo->base = nueva_base;
+    nuevo->tamanio = nuevo_tamanio;
+    list_add(huecos_libres, nuevo);
+}
+
 void agregar_memory_stick(int socket, uint32_t tamanio) {
     t_memory_stick* stick = malloc(sizeof(t_memory_stick));
     stick->socket = socket;
@@ -27,10 +66,7 @@ void agregar_memory_stick(int socket, uint32_t tamanio) {
     stick->base_global = tamanio_total;
     list_add(memory_sticks, stick);
 
-    t_hueco* hueco = malloc(sizeof(t_hueco));
-    hueco->base = tamanio_total;
-    hueco->tamanio = tamanio;
-    list_add(huecos_libres, hueco);
+    agregar_hueco_libre(tamanio_total, tamanio);
 
     tamanio_total += tamanio;
 }
@@ -105,44 +141,7 @@ int crear_segmento(t_list* tabla_segmentos, int id, uint32_t tamanio) {
     return 0;
 }
 
-// Agrega un hueco y lo fusiona con los huecos adyacentes si los hay.
-// Sin este merge, liberar dos segmentos contiguos deja dos huecos chicos
-// en vez de uno grande, y la memoria se fragmenta "falsamente".
-static void agregar_hueco_libre(uint32_t base, uint32_t tamanio) {
-    uint32_t nueva_base = base;
-    uint32_t nuevo_tamanio = tamanio;
 
-    // Buscar y absorber huecos adyacentes (antes y después)
-    bool fusiono = true;
-    while (fusiono) {
-        fusiono = false;
-        for (int i = 0; i < list_size(huecos_libres); i++) {
-            t_hueco* h = list_get(huecos_libres, i);
-            if (h->base + h->tamanio == nueva_base) {
-                // hueco inmediatamente anterior
-                nueva_base = h->base;
-                nuevo_tamanio += h->tamanio;
-                list_remove(huecos_libres, i);
-                free(h);
-                fusiono = true;
-                break;
-            }
-            if (nueva_base + nuevo_tamanio == h->base) {
-                // hueco inmediatamente posterior
-                nuevo_tamanio += h->tamanio;
-                list_remove(huecos_libres, i);
-                free(h);
-                fusiono = true;
-                break;
-            }
-        }
-    }
-
-    t_hueco* nuevo = malloc(sizeof(t_hueco));
-    nuevo->base = nueva_base;
-    nuevo->tamanio = nuevo_tamanio;
-    list_add(huecos_libres, nuevo);
-}
 
 // Reconstruye la lista de huecos dejando un único hueco desde 'base_libre'
 // hasta el final de la memoria. Se usa después de compactar: todos los
