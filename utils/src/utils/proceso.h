@@ -25,6 +25,7 @@ typedef struct{
     long long timestamp_suspension;  // ms desde epoch al entrar a SUSP (para desempate)
     int racha_ejecucion;
     int id_bloqueo;
+    int io_toca_memoria;  // 1 si está bloqueado por STDIN/STDOUT (no suspender); 0 si no
 }   t_proceso;
 
 

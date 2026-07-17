@@ -929,14 +929,21 @@ void* atender_scheduler(void* arg) {
                 int size;
                 void* buffer = recibir_buffer(&size, fd_scheduler);
                 int offset = 0, pid;
-                uint32_t dir_fisica, tamanio;
+                uint32_t dir_logica, tamanio;
                 memcpy(&pid, (char*)buffer + offset, sizeof(int)); offset += sizeof(int);
-                memcpy(&dir_fisica, (char*)buffer + offset, sizeof(uint32_t)); offset += sizeof(uint32_t);
+                memcpy(&dir_logica, (char*)buffer + offset, sizeof(uint32_t)); offset += sizeof(uint32_t);
                 memcpy(&tamanio, (char*)buffer + offset, sizeof(uint32_t));
                 free(buffer);
 
+                // La CPU manda dir lógica: traducimos acá, con la tabla vigente.
+                // Si el segmento se movió por suspensión, la base ya es la nueva.
                 pthread_mutex_lock(&mutex_memoria);
-                void* datos = leer_de_sticks(dir_fisica, tamanio);
+                t_proceso_memoria* proc = buscar_proceso(pid);
+                uint32_t dir_fisica = 0;
+                int trad = (proc != NULL)
+                    ? traducir_direccion(proc, dir_logica, tamanio, &dir_fisica)
+                    : -1;
+                void* datos = (trad == 0) ? leer_de_sticks(dir_fisica, tamanio) : NULL;
                 pthread_mutex_unlock(&mutex_memoria);
 
                 log_info(logger, "## PID: %d - Lectura - Dir. Física: %u - Tamaño: %u", pid, dir_fisica, tamanio);
@@ -952,16 +959,23 @@ void* atender_scheduler(void* arg) {
                 int size;
                 void* buffer = recibir_buffer(&size, fd_scheduler);
                 int offset = 0, pid;
-                uint32_t dir_fisica, tamanio;
+                uint32_t dir_logica, tamanio;
                 memcpy(&pid, (char*)buffer + offset, sizeof(int)); offset += sizeof(int);
-                memcpy(&dir_fisica, (char*)buffer + offset, sizeof(uint32_t)); offset += sizeof(uint32_t);
+                memcpy(&dir_logica, (char*)buffer + offset, sizeof(uint32_t)); offset += sizeof(uint32_t);
                 memcpy(&tamanio, (char*)buffer + offset, sizeof(uint32_t)); offset += sizeof(uint32_t);
                 void* datos = malloc(tamanio);
                 memcpy(datos, (char*)buffer + offset, tamanio);
                 free(buffer);
 
+                // La CPU manda dir lógica: traducimos acá, con la tabla vigente.
+                // Si el segmento se movió por suspensión, la base ya es la nueva.
                 pthread_mutex_lock(&mutex_memoria);
-                escribir_en_sticks(dir_fisica, datos, tamanio);
+                t_proceso_memoria* proc = buscar_proceso(pid);
+                uint32_t dir_fisica = 0;
+                int trad = (proc != NULL)
+                    ? traducir_direccion(proc, dir_logica, tamanio, &dir_fisica)
+                    : -1;
+                if (trad == 0) escribir_en_sticks(dir_fisica, datos, tamanio);
                 pthread_mutex_unlock(&mutex_memoria);
                 free(datos);
 

@@ -43,8 +43,9 @@ static void* timer_suspension(void* arg) {
         // Miramos quien esta en esa posicion sin sacarlo todavía
         t_proceso* p = list_get(cola_block, pos);
         
-        if (p->id_bloqueo == id_bloqueo_esperado) {
+        if (p->id_bloqueo == id_bloqueo_esperado && p->io_toca_memoria == 0) {
             // Recien aca lo sacamos, porque confirmamos que es el bloqueo original
+            // y que no está esperando una IO que va a escribir/leer su memoria.
             proceso_a_suspender = list_remove(cola_block, pos);
         }
     }

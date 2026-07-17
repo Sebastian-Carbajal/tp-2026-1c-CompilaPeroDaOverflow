@@ -206,6 +206,11 @@ void* atender_conexion_cpu(void* arg) {
 
                 proceso->id_bloqueo++;
 
+                // Si la IO va a tocar memoria (STDIN/STDOUT), no debe suspenderse
+                // mientras está en vuelo: el dato llegaría a un segmento ya swappeado.
+                proceso->io_toca_memoria =
+                    (resultado.tipo_io == IO_STDIN || resultado.tipo_io == IO_STDOUT) ? 1 : 0;
+
                 pthread_mutex_lock(&mutex_block);
                 list_add(cola_block, proceso);
                 pthread_mutex_unlock(&mutex_block);

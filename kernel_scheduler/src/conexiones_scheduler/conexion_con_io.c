@@ -57,6 +57,7 @@ void* atender_conexion_io(void* arg) {
             if (proceso != NULL) {
                 // Terminó IO estando en BLOCK -> READY
                 log_info(logger_scheduler, "## (%d) finalizó IO y pasa a READY / SUSP. READY", proceso->pid);
+                proceso->io_toca_memoria = 0;
                 cambiar_estado(proceso, READY, logger_scheduler);
                 agregar_a_cola_ready(proceso);
                 pthread_cond_signal(&cond_corto_plazo);

@@ -282,15 +282,17 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
         case INST_STDOUT: {
             log_info(logger, "## PID: %d - Syscall: %s", pid, instruccion->nombre);
 
-            // v1.1: STDIN/STDOUT viajan al KS con DIRECCIÓN FÍSICA. La CPU
-            // traduce la dir. lógica (que está en el registro) antes de mandar.
+            // v1.1 (opción A): STDIN/STDOUT viajan al KS con DIRECCIÓN LÓGICA.
+            // El KM traduce al momento de operar, con la tabla vigente, para que
+            // una suspensión en vuelo (que reubica el segmento) no invalide la dir.
+            // La CPU igual valida límites acá para cortar el SEG_FAULT temprano.
             t_registro_ref reg_dir = obtener_registro(registros, instruccion->parametros[0]);
             t_registro_ref reg_tam = obtener_registro(registros, instruccion->parametros[1]);
             uint32_t dir_logica = leer_registro(reg_dir);
             uint32_t tamanio = leer_registro(reg_tam);
 
-            uint32_t dir_fisica = 0;
-            if (traducir_direccion(tabla_segmentos, dir_logica, tamanio, &dir_fisica, tam_max_segmento) == -1) {
+            uint32_t dir_fisica_check = 0;
+            if (traducir_direccion(tabla_segmentos, dir_logica, tamanio, &dir_fisica_check, tam_max_segmento) == -1) {
                 log_error(logger, "## PID: %d - SEG_FAULT - Acceso fuera de segmento (IO)", pid);
                 registros->PC++;
                 t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
@@ -303,7 +305,7 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
             avisar_al_kernel(socket_kernel, IO_SOLICITADA, pid, id_cpu);
             int tipo = (instruccion->tipo == INST_STDIN) ? IO_STDIN : IO_STDOUT;
             enviar_datos(socket_kernel, &tipo, sizeof(int));
-            enviar_datos(socket_kernel, &dir_fisica, sizeof(uint32_t));
+            enviar_datos(socket_kernel, &dir_logica, sizeof(uint32_t));
             enviar_datos(socket_kernel, &tamanio, sizeof(uint32_t));
             return false;
         }
