@@ -97,19 +97,24 @@ void *atender_cliente(void *args) {
     int socket = *((int *)args);
 
     free(args);
-    t_tipo_modulo tipo = recibir_handshake(socket);
- 
+    int tipo_modulo;
+    recv(socket, &tipo_modulo, sizeof(int), MSG_WAITALL);
 
-    if(tipo != MODULO_CPU){
-        log_error(logger_memory_stick, "## Modulo no esperado: %d", tipo);
+    if(tipo_modulo != MODULO_CPU){
+        log_error(logger_memory_stick, "## Modulo no esperado: %d", tipo_modulo);
         close(socket);
         return NULL;
     }
 
-   enviar_handshake_ok(socket);
+    // 2. Mandamos el OK (Crudo)
+    int todo_ok = RESPUESTA_OK; 
+    // (Si RESPUESTA_OK no compila, podés poner directamente int todo_ok = 1;)
+    send(socket, &todo_ok, sizeof(int), 0);
 
+    // 3. Recibimos el ID (Crudo)
     int id_cpu;
-    recibir_datos(socket, &id_cpu, sizeof(int));
+    recv(socket, &id_cpu, sizeof(int), MSG_WAITALL);
+    
     log_info(logger_memory_stick, "## CPU %d Conectada", id_cpu);
 
     procesar_peticiones(socket, MODULO_CPU);
