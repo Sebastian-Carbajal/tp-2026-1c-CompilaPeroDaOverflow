@@ -73,7 +73,7 @@ void agregar_memory_stick(int socket, uint32_t tamanio, char* ip, char* puerto) 
     tamanio_total += tamanio;
 }
 
-bool obtener_info_stick(uint32_t direccion_fisica, char** ip, char** puerto, uint32_t* base) {
+bool obtener_info_stick(uint32_t direccion_fisica, char** ip, char** puerto, uint32_t* base, uint32_t* tamanio_stick) {
     for (int i = 0; i < list_size(memory_sticks); i++) {
         t_memory_stick* stick = list_get(memory_sticks, i);
         uint32_t fin = stick->base_global + stick->tamanio;
@@ -81,6 +81,7 @@ bool obtener_info_stick(uint32_t direccion_fisica, char** ip, char** puerto, uin
             *ip = stick->ip;
             *puerto = stick->puerto;
             *base = stick->base_global;
+            *tamanio_stick = stick->tamanio;
             return true;
         }
     }

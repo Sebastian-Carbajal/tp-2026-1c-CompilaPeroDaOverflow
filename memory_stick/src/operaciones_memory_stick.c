@@ -106,12 +106,11 @@ void *atender_cliente(void *args) {
         return NULL;
     }
 
-    // 2. Mandamos el OK (Crudo)
     int todo_ok = RESPUESTA_OK; 
-    // (Si RESPUESTA_OK no compila, podés poner directamente int todo_ok = 1;)
+ 
     send(socket, &todo_ok, sizeof(int), 0);
 
-    // 3. Recibimos el ID (Crudo)
+
     int id_cpu;
     recv(socket, &id_cpu, sizeof(int), MSG_WAITALL);
     

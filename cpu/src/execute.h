@@ -18,4 +18,6 @@ bool execute(
     t_list* tabla_segmentos
 );
 
+static int obtener_socket_stick(uint32_t dir_fisica, int socket_memoria, int id_cpu, uint32_t* out_offset, uint32_t* out_tam_stick);
+
 #endif

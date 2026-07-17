@@ -11,7 +11,7 @@
 
 t_dictionary* cache_sticks = NULL;
 
-static int obtener_socket_stick(uint32_t dir_fisica, int socket_memoria, int id_cpu, uint32_t* out_offset) {
+static int obtener_socket_stick(uint32_t dir_fisica, int socket_memoria, int id_cpu, uint32_t* out_offset, uint32_t* out_tam_stick) {
     if (cache_sticks == NULL) cache_sticks = dictionary_create();
 
     t_paquete* p_consulta = crear_paquete(OBTENER_INFO_STICK);
@@ -34,6 +34,7 @@ static int obtener_socket_stick(uint32_t dir_fisica, int socket_memoria, int id_
     int offset_buf = 0;
     int len_ip, len_puerto;
     uint32_t base_global = 0;
+    uint32_t tam_stick = 0;
     
     memcpy(&len_ip, buffer + offset_buf, sizeof(int)); 
     offset_buf += sizeof(int);
@@ -48,10 +49,14 @@ static int obtener_socket_stick(uint32_t dir_fisica, int socket_memoria, int id_
     offset_buf += len_puerto;
     
     memcpy(&base_global, buffer + offset_buf, sizeof(uint32_t));
+    offset_buf += sizeof(uint32_t);
+
+    memcpy(&tam_stick, buffer + offset_buf, sizeof(uint32_t));
     free(buffer);
 
-    // Calculamos la dirección relativa para este Stick específico
+    // Calculamos la direccion relativa para este Stick especifico
     *out_offset = dir_fisica - base_global;
+    *out_tam_stick = tam_stick;
 
     char* key = string_from_format("%s:%s", ip, puerto);
     free(ip); 
@@ -64,7 +69,6 @@ static int obtener_socket_stick(uint32_t dir_fisica, int socket_memoria, int id_
         return socket_existente;
     }
     char** split = string_split(key, ":");
-    // ¡Stick nuevo! Nos conectamos
     int nuevo_socket = crear_conexion(split[0], split[1], logger); 
     string_array_destroy(split);
 
@@ -87,8 +91,101 @@ static int obtener_socket_stick(uint32_t dir_fisica, int socket_memoria, int id_
 
     dictionary_put(cache_sticks, key, (void*)(intptr_t)nuevo_socket);
 
-    free(key);
     return nuevo_socket;
+}
+
+void liberar_clave(void* clave) {
+    free(clave);
+}
+
+void destruir_cache_sticks(t_dictionary* cache) {
+    if (cache == NULL) return;
+
+    t_list* claves = dictionary_keys(cache);
+    
+    list_destroy_and_destroy_elements(claves, liberar_clave);
+    
+
+    dictionary_destroy(cache);
+}
+
+static bool leer_memoria_fisica_cpu(uint32_t dir_fisica, uint32_t tamanio, void* buffer_destino, int socket_memoria, int id_cpu) {
+    uint32_t leidos = 0;
+    while (leidos < tamanio) {
+        uint32_t offset_local = 0;
+        uint32_t tam_stick = 0;
+        int socket_stick = obtener_socket_stick(dir_fisica + leidos, socket_memoria, id_cpu, &offset_local, &tam_stick);
+        
+        if (socket_stick == -1) return false;
+
+        uint32_t espacio_en_stick = tam_stick - offset_local;
+
+        if (espacio_en_stick == 0) {
+            log_error(logger, "CRÍTICO: espacio_en_stick es 0. Evitando bucle infinito.");
+            return false;
+        }
+
+        uint32_t a_leer = tamanio - leidos;
+        if (a_leer > espacio_en_stick) a_leer = espacio_en_stick; // Partimos la petición si no entra
+
+        t_paquete* paquete = crear_paquete(STICK_LEER_BLOQUE);
+        agregar_a_paquete(paquete, &offset_local, sizeof(uint32_t));
+        agregar_a_paquete(paquete, &a_leer, sizeof(uint32_t));
+        enviar_paquete(paquete, socket_stick);
+        eliminar_paquete(paquete);
+
+        t_op_code op = recibir_operacion(socket_stick);
+        int size_lectura;
+        void* buffer_lectura = recibir_buffer(&size_lectura, socket_stick);
+
+        if (op == RESPUESTA_OK_STICK && buffer_lectura != NULL) {
+            memcpy((char*)buffer_destino + leidos, buffer_lectura, a_leer);
+        } else {
+            if (buffer_lectura) free(buffer_lectura);
+            return false;
+        }
+        
+        free(buffer_lectura);
+        leidos += a_leer;
+    }
+    return true;
+}
+
+static bool escribir_memoria_fisica_cpu(uint32_t dir_fisica, uint32_t tamanio, void* buffer_origen, int socket_memoria, int id_cpu) {
+    uint32_t escritos = 0;
+    while (escritos < tamanio) {
+        uint32_t offset_local = 0;
+        uint32_t tam_stick = 0;
+        int socket_stick = obtener_socket_stick(dir_fisica + escritos, socket_memoria, id_cpu, &offset_local, &tam_stick);
+        
+        if (socket_stick == -1) return false;
+
+        uint32_t espacio_en_stick = tam_stick - offset_local;
+
+        if (espacio_en_stick == 0) {
+            log_error(logger, "CRÍTICO: espacio_en_stick es 0. Evitando bucle infinito.");
+            return false;
+        }
+
+        uint32_t a_escribir = tamanio - escritos;
+        if (a_escribir > espacio_en_stick) a_escribir = espacio_en_stick; // Partimos la petición
+
+        t_paquete* paquete = crear_paquete(STICK_ESCRIBIR_BLOQUE);
+        agregar_a_paquete(paquete, &offset_local, sizeof(uint32_t));
+        agregar_a_paquete(paquete, &a_escribir, sizeof(uint32_t));
+        agregar_a_paquete(paquete, (char*)buffer_origen + escritos, a_escribir);
+        enviar_paquete(paquete, socket_stick);
+        eliminar_paquete(paquete);
+
+        t_op_code op = recibir_operacion(socket_stick);
+        int size_ok; 
+        void* buf = recibir_buffer(&size_ok, socket_stick); 
+        if (buf) free(buf);
+
+        if (op != RESPUESTA_OK_STICK) return false;
+        escritos += a_escribir;
+    }
+    return true;
 }
 
 static uint32_t leer_registro(t_registro_ref registro);
@@ -229,34 +326,14 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
                 return false;
             }
     
-            uint32_t offset_local = 0;
-            int socket_stick = obtener_socket_stick(dir_fisica, socket_memoria, id_cpu, &offset_local);
-            if (socket_stick == -1) {
-                log_error(logger, "No se pudo obtener el socket del Stick origen");
-                return false;
+            uint32_t valor = 0;
+            if (!leer_memoria_fisica_cpu(dir_fisica, sizeof(uint32_t), &valor, socket_memoria, id_cpu)) {
+            log_error(logger, "Fallo lectura de Memory Stick.");
+            return false;
             }
 
-            t_paquete* paquete = crear_paquete(STICK_LEER_BLOQUE);
-            agregar_a_paquete(paquete, &offset_local, sizeof(uint32_t));
-            uint32_t tamaño = sizeof(uint32_t);
-            agregar_a_paquete(paquete, &tamaño, sizeof(uint32_t));
-            enviar_paquete(paquete, socket_stick);
-            eliminar_paquete(paquete);
-    
-            t_op_code op = recibir_operacion(socket_stick);
-            int size_lectura;
-            void* buffer_lectura = recibir_buffer(&size_lectura, socket_stick);
-            
-            uint32_t valor = 0;
-            if (op == RESPUESTA_OK_STICK && buffer_lectura != NULL) {
-                memcpy(&valor, buffer_lectura, sizeof(uint32_t));
-            }
-            if(buffer_lectura != NULL) free(buffer_lectura);
-    
             escribir_registro(reg_destino, valor);
-    
             log_info(logger, "PID: %d - Acción: LEER - Dirección Física: %u - Valor: %u", pid, dir_fisica, valor);
-    
             return true;
         }   
 
@@ -285,32 +362,12 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
 
             uint32_t valor = leer_registro(reg_origen);
             
-            uint32_t offset_local = 0;
-            int socket_stick = obtener_socket_stick(dir_fisica, socket_memoria, id_cpu, &offset_local);
-
-            if (socket_stick == -1) {
-                log_error(logger, "No se pudo obtener el socket del Stick");
-                return false;
-            }
-
-            uint32_t tamaño = sizeof(uint32_t);
-            
-            t_paquete* paquete = crear_paquete(STICK_ESCRIBIR_BLOQUE);
-            agregar_a_paquete(paquete, &offset_local, sizeof(uint32_t));
-            agregar_a_paquete(paquete, &tamaño, sizeof(uint32_t));
-            agregar_a_paquete(paquete, &valor, sizeof(uint32_t));
-            enviar_paquete(paquete, socket_stick);
-            eliminar_paquete(paquete);
-
-            t_op_code op = recibir_operacion(socket_stick);
-            if (op != -1) {
-                int size_ok; 
-                void* buf = recibir_buffer(&size_ok, socket_stick); 
-                if(buf) free(buf);
+            if (!escribir_memoria_fisica_cpu(dir_fisica, sizeof(uint32_t), &valor, socket_memoria, id_cpu)) {
+            log_error(logger, "Fallo escritura en Memory Stick.");
+            return false;
             }
 
             log_info(logger, "PID: %d - Acción: ESCRIBIR - Dirección Física: %u - Valor: %u", pid, dir_fisica, valor);
-            
             return true;
         }
 
@@ -340,57 +397,34 @@ bool execute(t_instruccion* instruccion, t_registros* registros, int socket_kern
                 return false;
             }
     
-           uint32_t offset_origen = 0;
-            int socket_origen = obtener_socket_stick(dir_fisica_origen, socket_memoria, id_cpu, &offset_origen);
-            if (socket_origen == -1) {
-                log_error(logger, "Fallo al obtener socket del Stick Origen");
-                return false;
-            }
-
-            t_paquete* paquete_lectura = crear_paquete(STICK_LEER_BLOQUE);
-            agregar_a_paquete(paquete_lectura, &offset_origen, sizeof(uint32_t));
-            agregar_a_paquete(paquete_lectura, &tamaño, sizeof(uint32_t));
-            enviar_paquete(paquete_lectura, socket_origen);
-            eliminar_paquete(paquete_lectura);
+           void* buffer_temporal = malloc(tamaño);
     
-            recibir_operacion(socket_origen);
-            int size_copy;
-            void* buffer = recibir_buffer(&size_copy, socket_origen);
-            
-            uint32_t offset_destino = 0;
-            int socket_destino = obtener_socket_stick(dir_fisica_destino, socket_memoria, id_cpu, &offset_destino);
-
-            t_paquete* paquete_escritura = crear_paquete(STICK_ESCRIBIR_BLOQUE);
-            agregar_a_paquete(paquete_escritura, &offset_destino, sizeof(uint32_t));
-            agregar_a_paquete(paquete_escritura, &tamaño, sizeof(uint32_t));
-            if(buffer != NULL) {
-                agregar_a_paquete(paquete_escritura, buffer, tamaño);
+            if (!leer_memoria_fisica_cpu(dir_fisica_origen, tamaño, buffer_temporal, socket_memoria, id_cpu)) {
+            free(buffer_temporal);
+            return false;
             }
-            enviar_paquete(paquete_escritura, socket_destino);
-            eliminar_paquete(paquete_escritura);
 
-            recibir_operacion(socket_destino);
-            int size_ok_c;
-            void* buffer_ok_c = recibir_buffer(&size_ok_c, socket_destino);
-            if(buffer_ok_c){
-            free(buffer_ok_c);
+            if (!escribir_memoria_fisica_cpu(dir_fisica_destino, tamaño, buffer_temporal, socket_memoria, id_cpu)) {
+            free(buffer_temporal);
+            return false;
             }
+
             log_info(logger, "PID: %d - COPY_MEM: origen=%u, destino=%u, tamaño=%u", pid, dir_fisica_origen, dir_fisica_destino, tamaño);
-    
-            if(buffer != NULL) free(buffer);
+            free(buffer_temporal);
             return true;
         }
 
         case INST_EXIT:{
             log_info(logger, "## PID: %d - EXIT", pid);
-            // EXIT no incrementa PC útilmente, pero v1.1 pide actualizar contexto.
+            // EXIT no incrementa PC utilmente, pero v1.1 pide actualizar contexto.
             registros->PC++;
             t_contexto_ejecucion ctx = { .pid = pid, .registros = *registros, .tabla_segmentos = NULL };
             actualizar_contexto(socket_memoria, &ctx);
             avisar_al_kernel(socket_kernel, EXIT, pid, id_cpu);
 
             if (cache_sticks != NULL) {
-            dictionary_destroy(cache_sticks);
+            destruir_cache_sticks(cache_sticks);
+            cache_sticks = NULL; 
             }
             return false;
         }

@@ -767,9 +767,10 @@ void* atender_cpu(void* arg) {
                 char* ip = NULL;
                 char* puerto = NULL;
                 uint32_t base_stick = 0;
+                uint32_t tam_stick = 0;
 
                 pthread_mutex_lock(&mutex_memoria);
-                bool encontrado = obtener_info_stick(dir_fisica, &ip, &puerto, &base_stick);
+                bool encontrado = obtener_info_stick(dir_fisica, &ip, &puerto, &base_stick, &tam_stick);
                 pthread_mutex_unlock(&mutex_memoria);
 
                 t_paquete* paquete = crear_paquete(RESPUESTA_OK); 
@@ -781,6 +782,7 @@ void* atender_cpu(void* arg) {
                     agregar_a_paquete(paquete, &len_puerto, sizeof(int));
                     agregar_a_paquete(paquete, puerto, len_puerto);
                     agregar_a_paquete(paquete, &base_stick, sizeof(uint32_t));
+                    agregar_a_paquete(paquete, &tam_stick, sizeof(uint32_t));
                 }
                 enviar_paquete(paquete, fd_cpu);
                 eliminar_paquete(paquete);
