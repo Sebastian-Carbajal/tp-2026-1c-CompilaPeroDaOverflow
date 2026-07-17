@@ -27,6 +27,15 @@ int main(int argc, char* argv[]) {
 
   char* ip_kernel_memory = config_get_string_value(config_memory_stick, "IP_MEMORIA");
   char* puerto_kernel_memory = config_get_string_value(config_memory_stick, "PUERTO_KERNEL_MEMORY");
+
+  char* ip_local = config_get_string_value(config_memory_stick, "IP_MEMORY_STICK"); 
+  char* puerto = config_get_string_value(config_memory_stick, "PUERTO_MEMORY_STICK");
+
+  if(ip_local == NULL || puerto == NULL) {
+      log_error(logger_memory_stick, "ERROR: Faltan 'IP_LOCAL' o 'PUERTO_MEMORY_STICK' en el config.");
+      return EXIT_FAILURE;
+  }
+
   tamanio_stick = atoi(argv[2]);
   memory_delay = config_get_int_value(config_memory_stick, "MEMORY_DELAY");
   memoria = malloc(tamanio_stick);
@@ -64,6 +73,17 @@ int main(int argc, char* argv[]) {
       // El KM lo usa para ampliar el espacio total de memoria.
       uint32_t tam_a_enviar = (uint32_t) tamanio_stick;
       enviar_datos(conexion_kernel_memory, &tam_a_enviar, sizeof(uint32_t));
+
+      int len_ip = strlen(ip_local) + 1;
+      int len_puerto = strlen(puerto) + 1;
+
+      enviar_datos(conexion_kernel_memory, &len_ip, sizeof(int));
+      enviar_datos(conexion_kernel_memory, ip_local, len_ip);
+      enviar_datos(conexion_kernel_memory, &len_puerto, sizeof(int));
+      enviar_datos(conexion_kernel_memory, puerto, len_puerto);
+      
+      log_info(logger_memory_stick, "## DEBUG: info enviada al KM (IP: %s, Puerto: %s)", ip_local, puerto);
+
       log_info(logger_memory_stick, "## DEBUG: tamano enviado al KM");
 
       int *fd_kernel_memory = malloc(sizeof(int));
@@ -76,15 +96,6 @@ int main(int argc, char* argv[]) {
     }
 
 
-  char* puerto = config_get_string_value(config_memory_stick, "PUERTO_MEMORY_STICK");
-  if(puerto == NULL){
-    log_error(logger_memory_stick, "ERROR: No encontré 'PUERTO_MEMORY_STICK' en el config. ¡Revisalo!");
-    log_destroy(logger_memory_stick);
-    config_destroy(config_memory_stick);
-    free(memoria);
-    close(conexion_kernel_memory);
-    return EXIT_FAILURE;
-}
   log_info(logger_memory_stick, "## Creando servidor en puerto %s", puerto);
 
   int servidor_CPUs = crear_servidor(puerto, logger_memory_stick);

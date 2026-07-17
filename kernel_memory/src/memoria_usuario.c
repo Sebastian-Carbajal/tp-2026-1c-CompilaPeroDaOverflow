@@ -59,16 +59,32 @@ static void agregar_hueco_libre(uint32_t base, uint32_t tamanio) {
     list_add(huecos_libres, nuevo);
 }
 
-void agregar_memory_stick(int socket, uint32_t tamanio) {
+void agregar_memory_stick(int socket, uint32_t tamanio, char* ip, char* puerto) {
     t_memory_stick* stick = malloc(sizeof(t_memory_stick));
     stick->socket = socket;
     stick->tamanio = tamanio;
     stick->base_global = tamanio_total;
+    stick->ip = strdup(ip);
+    stick->puerto = strdup(puerto);
     list_add(memory_sticks, stick);
 
     agregar_hueco_libre(tamanio_total, tamanio);
 
     tamanio_total += tamanio;
+}
+
+bool obtener_info_stick(uint32_t direccion_fisica, char** ip, char** puerto, uint32_t* base) {
+    for (int i = 0; i < list_size(memory_sticks); i++) {
+        t_memory_stick* stick = list_get(memory_sticks, i);
+        uint32_t fin = stick->base_global + stick->tamanio;
+        if (direccion_fisica >= stick->base_global && direccion_fisica < fin) {
+            *ip = stick->ip;
+            *puerto = stick->puerto;
+            *base = stick->base_global;
+            return true;
+        }
+    }
+    return false;
 }
 
 uint32_t obtener_espacio_libre(void) {

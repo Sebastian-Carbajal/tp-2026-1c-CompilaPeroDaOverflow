@@ -44,8 +44,6 @@ int main(int argc, char* argv[]) {
     char* ip_kernel_memoria = config_get_string_value(config, "IP_MEMORIA");
     char* puerto_kernel_memoria = config_get_string_value(config, "PUERTO_KERNEL_MEMORIA");
 
-    char* ip_memory_stick = config_get_string_value(config, "IP_MEMORY_STICK");
-    char* puerto_memory_stick = config_get_string_value(config, "PUERTO_MEMORY_STICK");
 
     char* tam_segmento_str = config_get_string_value(config, "TAM_MAX_SEGMENTO");
     uint32_t tam_max_segmento = (uint32_t) atoi(tam_segmento_str);
@@ -53,7 +51,6 @@ int main(int argc, char* argv[]) {
 
     int conexion_kernel = crear_conexion(ip_kernel, puerto_kernel, logger);
     int conexion_kernel_memoria = crear_conexion(ip_kernel_memoria, puerto_kernel_memoria, logger);
-    int conexion_memory_stick = crear_conexion(ip_memory_stick, puerto_memory_stick, logger);
     
     if (conexion_kernel == -1 || conexion_kernel_memoria == -1 ){
         log_error(logger, error_de_conexion);
@@ -67,8 +64,6 @@ int main(int argc, char* argv[]) {
     enviar_handshake(conexion_kernel_memoria, MODULO_CPU);
     enviar_datos(conexion_kernel_memoria, &id_cpu_int, sizeof(int));
 
-    enviar_handshake(conexion_memory_stick, MODULO_CPU);
-    enviar_datos(conexion_memory_stick, &id_cpu_int, sizeof(int));
 
 
     pthread_t hilo_interrupt;
@@ -101,7 +96,7 @@ int main(int argc, char* argv[]) {
         ciclo_instruccion(
              conexion_kernel,
              conexion_kernel_memoria,
-             conexion_memory_stick,
+             -1,
              pid,
              id_cpu_int,
              &contexto.registros,
@@ -120,7 +115,6 @@ int main(int argc, char* argv[]) {
 
     close(conexion_kernel);
     close(conexion_kernel_memoria);
-    close(conexion_memory_stick);
 
 
     return 0;

@@ -21,6 +21,8 @@ typedef struct {
     int socket;
     uint32_t tamanio;
     uint32_t base_global;
+    char* ip;
+    char* puerto;
 } t_memory_stick;
 
 typedef enum {
@@ -29,7 +31,8 @@ typedef enum {
 } t_estrategia;
 
 void memoria_usuario_init(t_estrategia estrategia, t_log* log);
-void agregar_memory_stick(int socket, uint32_t tamanio);
+void agregar_memory_stick(int socket, uint32_t tamanio, char* ip, char* puerto);
+bool obtener_info_stick(uint32_t direccion_fisica, char** ip, char** puerto, uint32_t* base);
 uint32_t obtener_espacio_libre(void);
 
 int crear_segmento(t_list* tabla_segmentos, int id, uint32_t tamanio);

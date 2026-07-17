@@ -757,6 +757,36 @@ void* atender_cpu(void* arg) {
                 break;
             }
 
+            case OBTENER_INFO_STICK: {
+                int size;
+                void* buffer = recibir_buffer(&size, fd_cpu);
+                uint32_t dir_fisica;
+                memcpy(&dir_fisica, buffer, sizeof(uint32_t));
+                free(buffer);
+
+                char* ip = NULL;
+                char* puerto = NULL;
+                uint32_t base_stick = 0;
+
+                pthread_mutex_lock(&mutex_memoria);
+                bool encontrado = obtener_info_stick(dir_fisica, &ip, &puerto, &base_stick);
+                pthread_mutex_unlock(&mutex_memoria);
+
+                t_paquete* paquete = crear_paquete(RESPUESTA_OK); 
+                if (encontrado) {
+                    int len_ip = strlen(ip) + 1;
+                    int len_puerto = strlen(puerto) + 1;
+                    agregar_a_paquete(paquete, &len_ip, sizeof(int));
+                    agregar_a_paquete(paquete, ip, len_ip);
+                    agregar_a_paquete(paquete, &len_puerto, sizeof(int));
+                    agregar_a_paquete(paquete, puerto, len_puerto);
+                    agregar_a_paquete(paquete, &base_stick, sizeof(uint32_t));
+                }
+                enviar_paquete(paquete, fd_cpu);
+                eliminar_paquete(paquete);
+                break;
+            }
+
             default:
                 log_error(logger, "Operación desconocida de CPU: %d", operacion);
                 break;
@@ -1076,11 +1106,21 @@ void* esperar_conexiones(void* arg) {
                 uint32_t tam_stick = 0;
                 recibir_datos(socket_cliente, &tam_stick, sizeof(uint32_t));
 
+                int len_ip, len_puerto;
+                recibir_datos(socket_cliente, &len_ip, sizeof(int));
+                char* ip = malloc(len_ip);
+                recibir_datos(socket_cliente, ip, len_ip);
+                recibir_datos(socket_cliente, &len_puerto, sizeof(int));
+                char* puerto_stick = malloc(len_puerto);
+                recibir_datos(socket_cliente, puerto_stick, len_puerto);
+
                 pthread_mutex_lock(&mutex_memoria);
-                agregar_memory_stick(socket_cliente, tam_stick);
+                agregar_memory_stick(socket_cliente, tam_stick, ip, puerto_stick);
                 pthread_mutex_unlock(&mutex_memoria);
 
                 log_info(logger, "## Memory Stick de %u bytes Conectada", tam_stick);
+                free(ip);
+                free(puerto_stick);
 
                 // Notificar al Scheduler que hay más memoria disponible
                 // (dispara la revisión de des-suspensión en mediano plazo)
