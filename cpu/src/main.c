@@ -41,7 +41,7 @@ int main(int argc, char* argv[]) {
     char* ip_kernel = config_get_string_value(config, "IP_KERNEL");
     char* puerto_kernel = config_get_string_value(config, "PUERTO_KERNEL");
     
-    char* ip_kernel_memoria = config_get_string_value(config, "IP_KERNEL_MEMORIA");
+    char* ip_kernel_memoria = config_get_string_value(config, "IP_MEMORIA");
     char* puerto_kernel_memoria = config_get_string_value(config, "PUERTO_KERNEL_MEMORIA");
 
     char* ip_memory_stick = config_get_string_value(config, "IP_MEMORY_STICK");
@@ -87,7 +87,13 @@ int main(int argc, char* argv[]) {
 
     while(1){
 
-        int pid = recibir_pid(conexion_kernel);
+        int pid;
+        int bytes = recv(conexion_kernel, &pid, sizeof(int), MSG_WAITALL);
+
+        if (bytes <= 0) {
+            log_warning(logger, "## Se perdió la conexión con el Scheduler (Dispatch). Apagando CPU...");
+            break; // SALIMOS DEL BUCLE INFINITO
+        }
 
         t_contexto_ejecucion contexto =
             solicitar_contexto( conexion_kernel_memoria, pid);

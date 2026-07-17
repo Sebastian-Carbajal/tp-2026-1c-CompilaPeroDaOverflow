@@ -25,7 +25,7 @@ int main(int argc, char* argv[]) {
   char *nivel_log = config_get_string_value(config_memory_stick, "LOG_LEVEL");
   logger_memory_stick = iniciar_logger("memory_stick.log", "memory_stick", nivel_log);
 
-  char* ip_kernel_memory = config_get_string_value(config_memory_stick, "IP_KERNEL_MEMORY");
+  char* ip_kernel_memory = config_get_string_value(config_memory_stick, "IP_MEMORIA");
   char* puerto_kernel_memory = config_get_string_value(config_memory_stick, "PUERTO_KERNEL_MEMORY");
   tamanio_stick = atoi(argv[2]);
   memory_delay = config_get_int_value(config_memory_stick, "MEMORY_DELAY");

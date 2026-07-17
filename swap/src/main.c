@@ -49,7 +49,7 @@ int main(int argc, char* argv[]) {
     handshake_data.tamanio_bloque = tamanio_bloque;
 
     // Funcion crear_conexion con Kernel Memory
-    char* ip_memoria = config_get_string_value(swap_config, "IP_KERNEL_MEMORIA");
+    char* ip_memoria = config_get_string_value(swap_config, "IP_MEMORIA");
     char* puerto_memoria = config_get_string_value(swap_config, "PUERTO_KERNEL_MEMORIA");
 
     int marca_conexion = crear_conexion(ip_memoria, puerto_memoria, swap_logger);

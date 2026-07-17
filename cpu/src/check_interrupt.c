@@ -1,6 +1,6 @@
 #include "check_interrupt.h"
 #include "main.h"
-
+#include <sys/socket.h>
 #include <utils/protocolo.h>
 #include <pthread.h>
 
@@ -13,9 +13,13 @@ void* atender_interrupt(void* arg) {
 
     while(1) {
 
-        int pid =
-            recibir_pid(socket_interrupt);
+        int pid;
+        int bytes = recv(socket_interrupt, &pid, sizeof(int), MSG_WAITALL);
 
+        if (bytes <= 0) {
+        log_warning(logger, "## Se perdió la conexión con el Scheduler. Apagando hilo.");
+        break; 
+        }
         // pid -1 = desalojo genérico (p.ej. por compactación): interrumpe
         // sea cual sea el proceso que esté ejecutando ahora.
         pid_interrumpido = pid;
