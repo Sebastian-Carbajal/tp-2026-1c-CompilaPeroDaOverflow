@@ -94,16 +94,10 @@ static int obtener_socket_stick(uint32_t dir_fisica, int socket_memoria, int id_
     return nuevo_socket;
 }
 
-void liberar_clave(void* clave) {
-    free(clave);
-}
-
 void destruir_cache_sticks(t_dictionary* cache) {
     if (cache == NULL) return;
 
     t_list* claves = dictionary_keys(cache);
-    
-    list_destroy_and_destroy_elements(claves, liberar_clave);
     
 
     dictionary_destroy(cache);
