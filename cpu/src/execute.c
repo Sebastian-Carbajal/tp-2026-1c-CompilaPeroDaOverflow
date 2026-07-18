@@ -8,6 +8,7 @@
 #include <utils/serializacion.h>
 #include <commons/collections/dictionary.h>
 #include <commons/string.h>
+#include <unistd.h>
 
 t_dictionary* cache_sticks = NULL;
 
@@ -97,8 +98,14 @@ static int obtener_socket_stick(uint32_t dir_fisica, int socket_memoria, int id_
 void destruir_cache_sticks(t_dictionary* cache) {
     if (cache == NULL) return;
 
+    // [FIX] No se cerraban los sockets de los sticks, se perdian N fds por cada proceso
     t_list* claves = dictionary_keys(cache);
-    
+    for (int i = 0; i < list_size(claves); i++) {
+        char* key = list_get(claves, i);
+        int socket_stick = (int)(intptr_t) dictionary_get(cache, key);
+        if (socket_stick > 0) close(socket_stick);
+    }
+    list_destroy(claves);
 
     dictionary_destroy(cache);
 }

@@ -224,33 +224,32 @@ void* atender_conexion_cpu(void* arg) {
                 peticion->proceso = proceso;
                 peticion->operacion_io = resultado; 
 
+                // [FIX] El flag ocupado se setea con lo que devuelve el envio, no antes.
+                // Si la IO no estaba conectada se marcaba ocupado igual y la cola quedaba trabada
                 if (resultado.tipo_io == IO_STDIN) {
                     pthread_mutex_lock(&mutex_stdin);
                     list_add(cola_stdin, peticion);
                     if (!stdin_ocupado) {
-                        stdin_ocupado = true;
                         t_peticion_io* pet_a_enviar = list_get(cola_stdin, 0);
-                        enviar_peticion_a_io(&(pet_a_enviar->operacion_io));
+                        stdin_ocupado = enviar_peticion_a_io(&(pet_a_enviar->operacion_io));
                     }
                     pthread_mutex_unlock(&mutex_stdin);
-                } 
+                }
                 else if (resultado.tipo_io == IO_STDOUT) {
                     pthread_mutex_lock(&mutex_stdout);
                     list_add(cola_stdout, peticion);
                     if (!stdout_ocupado) {
-                        stdout_ocupado = true;
                         t_peticion_io* pet_a_enviar = list_get(cola_stdout, 0);
-                        enviar_peticion_a_io(&(pet_a_enviar->operacion_io));
+                        stdout_ocupado = enviar_peticion_a_io(&(pet_a_enviar->operacion_io));
                     }
                     pthread_mutex_unlock(&mutex_stdout);
-                } 
+                }
                 else if (resultado.tipo_io == IO_SLEEP) {
                     pthread_mutex_lock(&mutex_sleep);
                     list_add(cola_sleep, peticion);
                     if (!sleep_ocupado) {
-                        sleep_ocupado = true;
                         t_peticion_io* pet_a_enviar = list_get(cola_sleep, 0);
-                        enviar_peticion_a_io(&(pet_a_enviar->operacion_io));
+                        sleep_ocupado = enviar_peticion_a_io(&(pet_a_enviar->operacion_io));
                     }
                     pthread_mutex_unlock(&mutex_sleep);
                 }
@@ -264,6 +263,7 @@ void* atender_conexion_cpu(void* arg) {
                 cambiar_estado(proceso, ESTADO_EXIT, logger_scheduler);
                 finalizar_proceso_en_memoria(proceso->pid);
                 liberar_cpu(resultado.id_cpu);
+                liberar_mutexes_de_proceso(proceso->pid);
                 intentar_desuspender_procesos();
 
                 if (proceso->path != NULL) {
@@ -283,6 +283,8 @@ void* atender_conexion_cpu(void* arg) {
                 // [FIX] Bug A: avisar al Kernel Memory que libere la memoria del Proceso.
                 finalizar_proceso_en_memoria(proceso->pid);
                 liberar_cpu(resultado.id_cpu);
+                // [FIX] Si terminaba con un mutex tomado, los que esperaban quedaban colgados
+                liberar_mutexes_de_proceso(proceso->pid);
                 //SI termina un proceso, que otros intenten entrar inmediatamanete
                 intentar_desuspender_procesos();
 

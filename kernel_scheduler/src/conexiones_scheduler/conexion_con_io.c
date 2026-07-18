@@ -22,6 +22,30 @@ void* atender_conexion_io(void* arg) {
     log_info(logger_scheduler, "Hilo iniciado para atender módulo I/O tipo %s en socket %d", key, socket_io);
     dictionary_put(diccionario_io, key, (void*)(intptr_t)socket_io);
 
+    // [FIX] Si el modulo se conecto tarde puede haber peticiones esperando en su cola
+    if (tipo_io == IO_STDIN) {
+        pthread_mutex_lock(&mutex_stdin);
+        if (!stdin_ocupado && !list_is_empty(cola_stdin)) {
+            t_peticion_io* pet = list_get(cola_stdin, 0);
+            stdin_ocupado = enviar_peticion_a_io(&(pet->operacion_io));
+        }
+        pthread_mutex_unlock(&mutex_stdin);
+    } else if (tipo_io == IO_STDOUT) {
+        pthread_mutex_lock(&mutex_stdout);
+        if (!stdout_ocupado && !list_is_empty(cola_stdout)) {
+            t_peticion_io* pet = list_get(cola_stdout, 0);
+            stdout_ocupado = enviar_peticion_a_io(&(pet->operacion_io));
+        }
+        pthread_mutex_unlock(&mutex_stdout);
+    } else if (tipo_io == IO_SLEEP) {
+        pthread_mutex_lock(&mutex_sleep);
+        if (!sleep_ocupado && !list_is_empty(cola_sleep)) {
+            t_peticion_io* pet = list_get(cola_sleep, 0);
+            sleep_ocupado = enviar_peticion_a_io(&(pet->operacion_io));
+        }
+        pthread_mutex_unlock(&mutex_sleep);
+    }
+
     while (1) {
         t_op_code operacion = recibir_operacion(socket_io);
 
@@ -94,12 +118,12 @@ void* atender_conexion_io(void* arg) {
                 }
                 if (!list_is_empty(cola_stdin)) {
                     t_peticion_io* pet_siguiente = list_get(cola_stdin, 0);
-                    enviar_peticion_a_io(&(pet_siguiente->operacion_io));
+                    stdin_ocupado = enviar_peticion_a_io(&(pet_siguiente->operacion_io));
                 } else {
                     stdin_ocupado = false;
                 }
                 pthread_mutex_unlock(&mutex_stdin);
-            } 
+            }
             else if (tipo_io == IO_STDOUT) {
                 pthread_mutex_lock(&mutex_stdout);
                 if (!list_is_empty(cola_stdout)) {
@@ -108,7 +132,7 @@ void* atender_conexion_io(void* arg) {
                 }
                 if (!list_is_empty(cola_stdout)) {
                     t_peticion_io* pet_siguiente = list_get(cola_stdout, 0);
-                    enviar_peticion_a_io(&(pet_siguiente->operacion_io));
+                    stdout_ocupado = enviar_peticion_a_io(&(pet_siguiente->operacion_io));
                 } else {
                     stdout_ocupado = false;
                 }
@@ -122,7 +146,7 @@ void* atender_conexion_io(void* arg) {
                 }
                 if (!list_is_empty(cola_sleep)) {
                     t_peticion_io* pet_siguiente = list_get(cola_sleep, 0);
-                    enviar_peticion_a_io(&(pet_siguiente->operacion_io));
+                    sleep_ocupado = enviar_peticion_a_io(&(pet_siguiente->operacion_io));
                 } else {
                     sleep_ocupado = false;
                 }

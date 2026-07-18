@@ -1,3 +1,6 @@
+// utils.h define _POSIX_C_SOURCE y eso hace que glibc no declare usleep()
+#define _DEFAULT_SOURCE
+
 #include "main.h"
 #include <utils/utils.h>
 #include <utils/conexion.h>

@@ -118,7 +118,7 @@ void intentar_desuspender_procesos(void) {
 // ENVÍO DE PETICIÓN A IO
 // ---------------------------------------------------------------------------
 
-void enviar_peticion_a_io(void* resultado_ptr) {
+bool enviar_peticion_a_io(void* resultado_ptr) {
     t_resultado* r = (t_resultado*) resultado_ptr;
 
     // Rutear al módulo IO del tipo correcto (no "el primero conectado").
@@ -126,8 +126,10 @@ void enviar_peticion_a_io(void* resultado_ptr) {
                    : (r->tipo_io == IO_STDOUT) ? "STDOUT" : "SLEEP";
 
     if (!dictionary_has_key(diccionario_io, key_tipo)) {
-        log_warning(logger_scheduler, "No hay módulo IO tipo %s conectado para PID %d", key_tipo, r->pid);
-        return;
+        // [FIX] false para que el caller no marque la cola como ocupada. Queda encolado
+        // y se despacha cuando el modulo se conecte (ver atender_conexion_io)
+        log_warning(logger_scheduler, "No hay módulo IO tipo %s conectado para PID %d - queda encolado", key_tipo, r->pid);
+        return false;
     }
     int socket_io = (int)(intptr_t)dictionary_get(diccionario_io, key_tipo);
 
@@ -153,6 +155,8 @@ void enviar_peticion_a_io(void* resultado_ptr) {
         enviar_paquete(paquete, socket_io);
         eliminar_paquete(paquete);
     }
+
+    return true;
 }
 
 // ---------------------------------------------------------------------------

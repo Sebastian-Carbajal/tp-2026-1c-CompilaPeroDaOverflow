@@ -1,5 +1,6 @@
 #include "planificador_largo_plazo.h"
 #include "../scheduler_main.h"
+#include "../mutex_scheduler.h"
 #include <utils/proceso.h>
 #include <utils/serializacion.h>
 #include <utils/protocolo.h>
