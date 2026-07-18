@@ -55,10 +55,10 @@ Primero, cada uno anota la IP de SU máquina:
 hostname -I
 ```
 
-Después, en cada config se cambia la IP a la de la máquina donde corre la
-**dependencia** (a dónde se conecta ese módulo), NO la propia. Poné las IPs
-reales del labo en lugar de `IP.DEL.KM` etc. Tras cada cambio, confirmar con el
-`grep` de al lado.
+**Desde el commit #55, el campo de la IP del KM se llama `IP_MEMORIA` en TODOS los
+configs** (cpu, swap, stick, scheduler). Cada config apunta a la IP de la máquina
+donde corre su dependencia, NO a la propia. Poné las IPs reales del labo en lugar
+de `IP.DEL.KM` etc. Tras cada cambio, confirmar con el `grep` de al lado.
 
 **Kernel Scheduler** (se conecta al KM):
 ```bash
@@ -70,30 +70,30 @@ grep "IP_MEMORIA" kernel_scheduler/prueba_mediano_plazo.config      # confirmar
 **CPU** (se conecta a KM, Scheduler y sticks — ojo: este config tiene ESPACIOS
 alrededor del `=`):
 ```bash
-sed -i 's/^IP_KERNEL_MEMORIA = .*/IP_KERNEL_MEMORIA = IP.DEL.KM/'    cpu/cpu.config
-sed -i 's/^IP_KERNEL = .*/IP_KERNEL = IP.DEL.SCHEDULER/'             cpu/cpu.config
+sed -i 's/^IP_MEMORIA = .*/IP_MEMORIA = IP.DEL.KM/'                cpu/cpu.config
+sed -i 's/^IP_KERNEL = .*/IP_KERNEL = IP.DEL.SCHEDULER/'          cpu/cpu.config
 sed -i 's/^IP_MEMORY_STICK = .*/IP_MEMORY_STICK = IP.DE.LOS.STICKS/' cpu/cpu.config
-grep "IP_" cpu/cpu.config                                            # confirmar los 3
+grep "IP_" cpu/cpu.config                                          # confirmar los 3
 ```
 
 **SWAP** (se conecta al KM):
 ```bash
-sed -i 's/^IP_KERNEL_MEMORIA=.*/IP_KERNEL_MEMORIA=IP.DEL.KM/' swap/swap.config
-grep "IP_KERNEL_MEMORIA" swap/swap.config                     # confirmar
+sed -i 's/^IP_MEMORIA=.*/IP_MEMORIA=IP.DEL.KM/' swap/swap.config
+grep "IP_MEMORIA" swap/swap.config                          # confirmar
 ```
 
-**IO** (se conecta al Scheduler):
+**IO** (se conecta al Scheduler — su campo se llama `IP_KERNEL`):
 ```bash
 sed -i 's/^IP_KERNEL=.*/IP_KERNEL=IP.DEL.SCHEDULER/' io/io.config
-grep "IP_KERNEL" io/io.config                                # confirmar
+grep "IP_KERNEL" io/io.config                               # confirmar
 ```
 
 **Memory Sticks** (se conectan al KM — hay que hacerlo en los 4):
 ```bash
 for s in memory_stick/stick*.config; do
-    sed -i 's/^IP_KERNEL_MEMORY=.*/IP_KERNEL_MEMORY=IP.DEL.KM/' "$s"
+    sed -i 's/^IP_MEMORIA=.*/IP_MEMORIA=IP.DEL.KM/' "$s"
 done
-grep "IP_KERNEL_MEMORY" memory_stick/stick*.config           # confirmar los 4
+grep "IP_MEMORIA" memory_stick/stick*.config                # confirmar los 4
 ```
 
 **Kernel Memory:** no tiene IPs que apunten a otros (todos se conectan a él). Solo
@@ -107,6 +107,10 @@ grep "SCRIPTS_BASEPATH" kernel_memory/kernel_memory_best.config
 sed -i 's#^SWAP_FILE_PATH=.*#SWAP_FILE_PATH=/RUTA/REAL/swap_archivo.bin#' swap/swap.config
 grep "SWAP_FILE_PATH" swap/swap.config
 ```
+
+> Nota: algunos configs no tienen newline al final de la última línea. Si el campo
+> a editar es el último del archivo, el `sed` funciona igual; solo verificá con el
+> `grep`.
 
 Puertos (fijos, no tocar salvo colisión): KM 8002, Scheduler 8001, sticks
 8003/8004/8005/8006.
