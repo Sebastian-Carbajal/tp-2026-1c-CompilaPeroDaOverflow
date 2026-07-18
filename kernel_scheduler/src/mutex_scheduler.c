@@ -159,7 +159,7 @@ void agregar_a_cola_ready(t_proceso* proceso) {
     }
     pthread_mutex_unlock(&mutex_ready);
     pthread_cond_signal(&cond_corto_plazo);
-    if (strcmp(algoritmo_global, "CMN") == 0 && queue_preemption && proceso->pid != 0) {
+    if (strcmp(algoritmo_global, "CMN") == 0 && queue_preemption) {
         pthread_mutex_lock(&mutex_exec);
         if (!list_is_empty(cola_exec)) {
             t_proceso* proceso_en_exec = list_get(cola_exec, 0);
