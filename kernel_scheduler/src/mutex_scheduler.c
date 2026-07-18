@@ -168,12 +168,22 @@ void agregar_a_cola_ready(t_proceso* proceso) {
                 
                 t_cpu_scheduler* cpu = list_get(lista_cpus, 0); 
                 if (cpu != NULL && cpu->socket_interrupt != -1) {
-                    log_info(logger_scheduler, "PREEMPTION: PID %d (Prio %d) desaloja a PID %d (Prio %d)", 
-                             proceso->pid, proceso->prioridad, proceso_en_exec->pid, proceso_en_exec->prioridad);
-                            preemption_pid_victima = proceso_en_exec->pid;
-                            preemption_pid_causante = proceso->pid;
-                            preemption_prio_causante = proceso->prioridad;
-                    enviar_datos(cpu->socket_interrupt, &proceso_en_exec->pid, sizeof(int));
+
+                    pthread_mutex_lock(&mutex_preemption);
+                    if (preemption_pid_victima != proceso_en_exec->pid) {
+                        log_info(logger_scheduler, "PREEMPTION: PID %d (Prio %d) desaloja a PID %d (Prio %d)", 
+                                 proceso->pid, proceso->prioridad, proceso_en_exec->pid, proceso_en_exec->prioridad);
+                        preemption_pid_victima = proceso_en_exec->pid;
+                        preemption_pid_causante = proceso->pid;
+                        preemption_prio_causante = proceso->prioridad;
+                        
+                        enviar_datos(cpu->socket_interrupt, &proceso_en_exec->pid, sizeof(int));
+                    } else if (proceso->prioridad < preemption_prio_causante) {
+                        preemption_pid_causante = proceso->pid;
+                        preemption_prio_causante = proceso->prioridad;
+                    }
+
+                    pthread_mutex_unlock(&mutex_preemption);
                 }
             }
         }

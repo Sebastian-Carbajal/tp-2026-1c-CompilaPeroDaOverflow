@@ -48,6 +48,7 @@ pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_stdout = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_stdin = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_sleep = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_preemption = PTHREAD_MUTEX_INITIALIZER;
 
 
 int socket_cpu_global = -1;

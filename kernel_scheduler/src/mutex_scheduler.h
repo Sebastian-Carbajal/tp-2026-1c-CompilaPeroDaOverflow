@@ -13,6 +13,7 @@ typedef struct {
     t_list* cola_espera;
 } t_mutex;
 
+extern pthread_mutex_t mutex_preemption;
 extern int preemption_pid_victima;
 extern int preemption_pid_causante;
 extern int preemption_prio_causante;
