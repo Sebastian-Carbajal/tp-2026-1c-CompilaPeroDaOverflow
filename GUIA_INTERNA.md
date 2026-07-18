@@ -7,6 +7,49 @@ Chuleta para dejar el TP corriendo el día de la evaluación. Rama de entrega:
 
 ## 0. Preparar la máquina (una vez)
 
+### Opción A (RECOMENDADA) — `so-deploy` con `deploy.sh`
+
+Método rápido de Oco: clona y configura todo con un solo comando.
+
+```bash
+# 1) Configurar PuTTY: en la VM correr `ip a`, copiar la IP de la máquina
+#    y ponerla en PuTTY para conectarte por SSH desde Windows.
+
+# 2) Clonar los 3 repos (tp, pruebas, so-deploy). Tener el TOKEN de GitHub a mano
+#    (GitHub → Settings → Developer settings → Personal access tokens, scope `repo`).
+git clone https://github.com/sisoputnfrba/tp-2026-1c-CompilaPeroDaOverflow
+git clone https://github.com/sisoputnfrba/plug-n-pray-pruebas
+git clone <repo-de-so-deploy>
+
+# 3) Correr el deploy: clona/actualiza dependencias y setea las IPs de todos
+#    los módulos de una sola vez. Reemplazar cada IP_* por la IP real de la
+#    máquina donde corre ese módulo (KM, Scheduler, sticks) según el reparto
+#    del día.
+cd so-deploy
+./deploy.sh -d=utils -p=kernel_memory -p=kernel_scheduler -p=swap -p=io -p=cpu -p=memory_stick \
+  -c=IP_KERNEL=<IP_DEL_SCHEDULER> \
+  -c=IP_MEMORIA=<IP_DEL_KM> \
+  -c=IP_MEMORY_STICK=<IP_DE_LOS_STICKS> \
+  tp-2026-1c-CompilaPeroDaOverflow
+
+# 4) Entrar al módulo que te toque, COMPILAR DE NUEVO por las dudas (el deploy
+#    no siempre compila), y correr con la config que pida el ayudante.
+#    OJO: revisar bien SCRIPTS_BASEPATH en el Kernel Memory — el deploy no
+#    necesariamente lo ajusta a la ruta real de la máquina.
+cd ../tp-2026-1c-CompilaPeroDaOverflow/<modulo>
+make clean && make
+```
+
+> **Placeholders `<IP_...>`:** completar con las IPs reales del labo en el
+> momento (correr `ip a` en cada máquina del reparto). El `deploy.sh` solo
+> cubre `IP_KERNEL`, `IP_MEMORIA` e `IP_MEMORY_STICK` — **no** toca
+> `SCRIPTS_BASEPATH`, `SWAP_FILE_PATH`, ni el algoritmo/estrategia de cada
+> prueba. Esos se ajustan aparte (ver sección 2, Opción B, o sección 4 por
+> prueba).
+
+### Opción B (PLAN B) — si el deploy falla, algo quedó mal seteado, o hay que
+### tocar un módulo suelto después de la Opción A
+
 ```bash
 # Dependencias de la cátedra
 git clone https://github.com/sisoputnfrba/so-commons-library
@@ -21,8 +64,7 @@ git pull
 ```
 
 > Si git da `Authentication failed`: `rm -f ~/.git-credentials` y reintentar el
-> `pull` (usuario + token como password). Token: GitHub → Settings → Developer
-> settings → Personal access tokens, scope `repo`.
+> `pull` (usuario + token como password).
 
 ---
 
@@ -39,7 +81,10 @@ Warnings `_POSIX_C_SOURCE`, `es_syscall`, `usleep` → inofensivos, ignorar.
 
 ---
 
-## 2. Ajustes por máquina (deploy distribuido)
+## 2. Ajustes por máquina — PLAN B manual
+
+> Usar esto solo si `deploy.sh` (sección 0, Opción A) falló o no está
+> disponible. Si el deploy salió bien, saltar directo a la sección 4.
 
 El TP corre en varias máquinas; el ayudante puede redistribuir. **Cada quien edita
 SOLO los configs de los módulos que corren en SU máquina.** Ejemplo de reparto:
@@ -55,10 +100,10 @@ Primero, cada uno anota la IP de SU máquina:
 hostname -I
 ```
 
-**Desde el commit #55, el campo de la IP del KM se llama `IP_MEMORIA` en TODOS los
-configs** (cpu, swap, stick, scheduler). Cada config apunta a la IP de la máquina
-donde corre su dependencia, NO a la propia. Poné las IPs reales del labo en lugar
-de `IP.DEL.KM` etc. Tras cada cambio, confirmar con el `grep` de al lado.
+El campo de la IP del KM se llama `IP_MEMORIA` en todos los configs (cpu, swap,
+stick, scheduler). Cada config apunta a la IP de la máquina donde corre su
+dependencia, NO a la propia. Poné las IPs reales del labo en lugar de
+`IP.DEL.KM` etc. Tras cada cambio, confirmar con el `grep` de al lado.
 
 **Kernel Scheduler** (se conecta al KM):
 ```bash
@@ -180,13 +225,19 @@ Sticks: **1× 256**. KM: BEST, **SEGMENT_MAX_SIZE=256** (¡editar antes!).
 sed -i 's/SEGMENT_MAX_SIZE=128/SEGMENT_MAX_SIZE=256/' kernel_memory/kernel_memory_best.config
 grep SEGMENT_MAX_SIZE kernel_memory/kernel_memory_best.config   # confirmar: debe decir 256
 
+# KM
 ./kernel_memory/bin/kernel_memory kernel_memory/kernel_memory_best.config
+# Stick (256)
 ./memory_stick/bin/memory_stick memory_stick/stick1.config 256
+# SWAP
 ./swap/bin/swap swap/swap.config
+# Scheduler
 ./kernel_scheduler/bin/kernel_scheduler kernel_scheduler/prueba_corto_plazo.config PCP.prc
+# IO
 ./io/bin/io io/io.config STDOUT
 ./io/bin/io io/io.config STDIN
 ./io/bin/io io/io.config SLEEP
+# CPU
 ./cpu/bin/cpu cpu/cpu.config 1
 
 # Al terminar, volver el KM a 128:
@@ -201,38 +252,57 @@ Sticks: **16, 32, 64, 128**. KM: SEGMENT_MAX_SIZE=128.
 
 ```bash
 # --- Corrida 1: BEST ---
+# KM
 ./kernel_memory/bin/kernel_memory kernel_memory/kernel_memory_best.config
+# Stick 1 (16)
 ./memory_stick/bin/memory_stick memory_stick/stick1.config 16
+# Stick 2 (32)
 ./memory_stick/bin/memory_stick memory_stick/stick2.config 32
+# Stick 3 (64)
 ./memory_stick/bin/memory_stick memory_stick/stick3.config 64
+# Stick 4 (128)
 ./memory_stick/bin/memory_stick memory_stick/stick4.config 128
+# SWAP
 ./swap/bin/swap swap/swap.config
+# Scheduler
 ./kernel_scheduler/bin/kernel_scheduler kernel_scheduler/prueba_memoria.config PLANI_MEM.prc
+# IO
 ./io/bin/io io/io.config STDOUT
 ./io/bin/io io/io.config SLEEP
+# CPU
 ./cpu/bin/cpu cpu/cpu.config 1
 
 # --- Corrida 2: WORST (resetear primero, cambiar solo el KM) ---
+# KM (worst)
 ./kernel_memory/bin/kernel_memory kernel_memory/kernel_memory_worst.config
 # ...(mismos sticks, swap, scheduler, io, cpu)
 ```
 
 ---
 
-### 4.4 Prueba MEDIANO PLAZO — script `PMP.prc`  ✅ validada
+### 4.4 Prueba MEDIANO PLAZO — script `PMP.prc`
 Sticks: **16, 16, 32, 64**. KM: SEGMENT_MAX_SIZE=128. STDIN interactivo.
 
 ```bash
+# KM
 ./kernel_memory/bin/kernel_memory kernel_memory/kernel_memory_best.config
+# Stick 1 (16)
 ./memory_stick/bin/memory_stick memory_stick/stick1.config 16
+# Stick 2 (16)
 ./memory_stick/bin/memory_stick memory_stick/stick2.config 16
+# Stick 3 (32)
 ./memory_stick/bin/memory_stick memory_stick/stick3.config 32
+# Stick 4 (64)
 ./memory_stick/bin/memory_stick memory_stick/stick4.config 64
+# SWAP
 ./swap/bin/swap swap/swap.config
+# Scheduler
 ./kernel_scheduler/bin/kernel_scheduler kernel_scheduler/prueba_mediano_plazo.config PMP.prc
+# IO
 ./io/bin/io io/io.config STDOUT
 ./io/bin/io io/io.config STDIN
 ./io/bin/io io/io.config SLEEP
+# CPU
 ./cpu/bin/cpu cpu/cpu.config 1
 ```
 Ante cada `Ingrese N caracteres:` en la terminal del IO STDIN, tipear texto + Enter.
@@ -240,26 +310,63 @@ Ante cada `Ingrese N caracteres:` en la terminal del IO STDIN, tipear texto + En
 ---
 
 ### 4.5 Prueba HERENCIA DE PRIORIDADES — script `PHP.prc`
-Sticks: **16, 16**. KM: SEGMENT_MAX_SIZE=128. (SUSPENSION_TIMEOUT altísimo: no suspende.)
+Sticks: **16, 16**. KM: SEGMENT_MAX_SIZE=128. **1 CPU, 1 SLEEP.**
+
+> **⚠️ Tener los scripts `.prc` actualizados** (del repo `plug-n-pray-pruebas`).
+> Con scripts viejos la 2da herencia (`4 - 1`) no aparece. Verificar:
+> `grep -A1 "PHP_2.prc 4" ~/plug-n-pray-pruebas/PHP.prc` → debe decir `SLEEP 10000`.
 
 ```bash
+# KM
 ./kernel_memory/bin/kernel_memory kernel_memory/kernel_memory_best.config
+# Stick 1 (16)
 ./memory_stick/bin/memory_stick memory_stick/stick1.config 16
+# Stick 2 (16)
 ./memory_stick/bin/memory_stick memory_stick/stick2.config 16
+# SWAP
 ./swap/bin/swap swap/swap.config
-./kernel_scheduler/bin/kernel_scheduler kernel_scheduler/prueba_herencia.config PHP.prc
+# Scheduler (con tee, para filtrar "Cambio de prioridad" en otra consola)
+./kernel_scheduler/bin/kernel_scheduler kernel_scheduler/prueba_herencia.config PHP.prc | tee scheduler_herencia.log
+# IO
 ./io/bin/io io/io.config STDOUT
 ./io/bin/io io/io.config STDIN
 ./io/bin/io io/io.config SLEEP
+# CPU
 ./cpu/bin/cpu cpu/cpu.config 1
+
+# En otra consola, seguir solo los cambios de prioridad en vivo:
+tail -f scheduler_herencia.log | grep --line-buffered "Cambio de prioridad"
 ```
-Esperar a que solo queden los procesos creados por `PHP_3.prc`.
+
+**Qué esperar (2 herencias completas, el orden exacto puede variar según tiempos):**
+```
+## (2) Cambio de prioridad: 4 - 1     (PID 9 espera MUTEX_2, lo tiene PID 2 → hereda)
+## (1) Cambio de prioridad: 5 - 2     (PID 8 espera MUTEX_1, lo tiene PID 1 → hereda)
+## (2) Cambio de prioridad: 1 - 4     (PID 2 suelta MUTEX_2, vuelve a su prioridad)
+## (1) Cambio de prioridad: 2 - 5     (PID 1 suelta MUTEX_1, vuelve a su prioridad)
+```
+Los SLEEP largos (10s, 15s, 20s, 30s) hacen que tarde unos minutos entre una
+herencia y otra: es normal, no está colgado. PID 1, 2, 8, 9 terminan en EXIT.
+Quedan corriendo indefinidamente PID 3-7 (los `PHP_3`, loop infinito **a
+propósito**). Esperar a que solo queden esos y cortar ahí — no terminan.
 
 ---
 
 ### 4.6 Prueba ESTABILIDAD GENERAL
 Módulos y configs los indica el ayudante en el momento. No debe haber esperas
 activas ni memory leaks (correr el KM con Valgrind si lo piden).
+
+---
+
+## 4.7 Race conditions y chequeos del labo
+
+En el labo son varias máquinas en paralelo → pueden aparecer races que en local
+no se veían (el KM es multihilo). Si hay comportamiento no-determinístico en el
+labo, sospechar de una race antes que de un bug nuevo.
+
+- Detectar races: `valgrind --tool=helgrind ./bin/modulo ...`
+- Sin leaks (verifican con htop/Valgrind): `valgrind --leak-check=full ./kernel_memory/bin/kernel_memory ...` → `definitely lost: 0`. El "still reachable" de threads es normal.
+- Sin esperas activas: ningún módulo con CPU al 100% sostenido en htop.
 
 ---
 
